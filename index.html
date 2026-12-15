@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClassPulse School — نبض الصف</title>
+<meta name="description" content="ClassPulse School: one platform replacing the school LMS and interactive activity tools, with misconception detection, grouping, remedial activities and parent follow-up.">
+<style>
+:root{--ink:#17202b;--muted:#5b6b7c;--brand:#6c3ce9;--brand2:#00a6a6;--bg:#f6f7fb;--card:#fff;--line:#e3e8f0;--ok:#0a8a4d;--warn:#d97706;--hot:#dc2626;--radius:16px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+a{color:var(--brand);text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:.55rem 1rem;background:var(--brand);color:#fff;font-weight:600}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.small{padding:.35rem .7rem;font-size:.85rem}
+header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav{max-width:1180px;margin:auto;display:flex;align-items:center;gap:1rem;padding:.7rem 1rem;flex-wrap:wrap}
+.logo{font-weight:800;font-size:1.25rem}.logo span{color:var(--brand)}
+.nav nav{display:flex;gap:1rem;flex-wrap:wrap;margin-inline-start:auto}
+.nav nav a{color:var(--ink);font-weight:600;font-size:.95rem}
+.wrap{max-width:1180px;margin:auto;padding:1rem}
+.hero{padding:3rem 1rem 2rem;text-align:center}
+.hero h1{font-size:clamp(1.9rem,5vw,3.2rem);line-height:1.15}
+.hero h1 em{color:var(--brand);font-style:normal}
+.hero p{color:var(--muted);max-width:760px;margin:1rem auto;font-size:1.08rem}
+.loop{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin:1.2rem 0}
+.loop span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:.4rem .9rem;font-weight:600;font-size:.9rem}
+.loop b{color:var(--brand2)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:1rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.1rem}
+.card h3{margin-bottom:.4rem}.card p{color:var(--muted);font-size:.95rem}
+.price{font-size:1.8rem;font-weight:800}.price small{font-size:.85rem;color:var(--muted);font-weight:500}
+.chip{display:inline-block;background:#fff3d6;color:#8a5a00;border:1px solid #f0d48a;border-radius:999px;padding:.1rem .6rem;font-size:.75rem;font-weight:700;vertical-align:middle}
+section{margin:2.2rem 0}h2{font-size:1.6rem;margin-bottom:.6rem}
+.roles{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
+.roles button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.roles button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+th,td{padding:.6rem .8rem;text-align:start;border-bottom:1px solid var(--line);font-size:.95rem}
+th{background:#eef1f8}
+.banner{height:8px;border-radius:8px 8px 0 0;margin:-1.1rem -1.1rem 1rem}
+.tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin:.8rem 0}
+.tabs button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.tabs button.on{background:var(--brand2);color:#fff;border-color:var(--brand2)}
+.join{font-size:2rem;font-weight:800;letter-spacing:.25em;text-align:center;background:#17202b;color:#fff;border-radius:var(--radius);padding:1rem}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:1rem 0}
+.opts button{padding:1rem;font-size:1rem;text-align:start}
+.opts button:nth-child(1){background:#e21b3c}.opts button:nth-child(2){background:#1368ce}
+.opts button:nth-child(3){background:#d89e00}.opts button:nth-child(4){background:#26890c}
+.opts button.right{outline:4px solid var(--ok)}.opts button.wrong{opacity:.45}
+.bar{height:14px;background:#e8ecf3;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2))}
+.heat{display:grid;grid-template-columns:110px repeat(4,1fr);gap:4px;font-size:.8rem}
+.heat div{padding:.45rem;border-radius:6px;background:#fff;border:1px solid var(--line);text-align:center}
+.heat .h0{background:#dcf5e7}.heat .h1{background:#fef3c7}.heat .h2{background:#fed7aa}.heat .h3{background:#fecaca}
+.heat .hd{background:#17202b;color:#fff;font-weight:700}
+.msg{background:#f0fbf7;border:1px solid #bfe8d2;border-radius:var(--radius);padding:1rem;white-space:pre-line}
+footer{color:var(--muted);text-align:center;padding:2rem 1rem;font-size:.9rem}
+.hidden{display:none}
+@media(max-width:640px){.opts{grid-template-columns:1fr}.heat{grid-template-columns:76px repeat(4,1fr);font-size:.7rem}}
+</style>
+</head>
+<body>
+<header><div class="nav">
+  <div class="logo">Class<span>Pulse</span> School</div>
+  <nav>
+    <a href="#features" data-t="navFeatures"></a><a href="#app" data-t="navApp"></a>
+    <a href="#studio" data-t="navStudio"></a><a href="#pulse" data-t="navPulse"></a>
+    <a href="#plans" data-t="navPlans"></a>
+    <button class="ghost small" id="langBtn">العربية</button>
+  </nav>
+</div></header>
+
+<div class="hero wrap">
+  <h1 data-t="heroTitle"></h1>
+  <p data-t="heroSub"></p>
+  <div class="loop" id="loop"></div>
+  <button onclick="document.getElementById('app').scrollIntoView({behavior:'smooth'})" data-t="heroCta"></button>
+  <p style="font-size:.85rem"><span class="chip" data-t="demo"></span> <span data-t="demoNote"></span></p>
+</div>
+
+<div class="wrap">
+<section id="features"><h2 data-t="featTitle"></h2><div class="grid" id="featGrid"></div></section>
+
+<section id="app"><h2 data-t="appTitle"></h2>
+  <div class="roles" id="roleBar"></div>
+  <div id="roleView"></div>
+</section>
+
+<section id="studio"><h2 data-t="studioTitle"></h2><p style="color:var(--muted)" data-t="studioSub"></p>
+  <div class="tabs" id="phaseTabs"></div>
+  <div class="grid" id="tplGrid"></div>
+  <div class="card">
+    <h3 data-t="liveTitle"></h3>
+    <div class="join" id="joinCode">482 913</div>
+    <p style="text-align:center;color:var(--muted);margin:.5rem 0" data-t="liveNote"></p>
+    <div id="quizBox"></div>
+    <div id="leaderBox"></div>
+  </div>
+</section>
+
+<section id="pulse"><h2 data-t="pulseTitle"></h2><p style="color:var(--muted)" data-t="pulseSub"></p>
+  <div class="grid" id="groupGrid"></div>
+  <div class="card"><h3 data-t="heatTitle"></h3><div class="heat" id="heat"></div>
+  <p style="color:var(--muted);font-size:.85rem;margin-top:.5rem" data-t="heatNote"></p></div>
+  <div class="card" style="margin-top:1rem"><h3 data-t="scoreTitle"></h3><div id="scoreBox"></div></div>
+  <div class="card" style="margin-top:1rem"><h3 data-t="parentTitle"></h3>
+    <div class="msg" id="parentMsg"></div>
+    <p style="margin-top:.7rem"><button id="approveBtn" data-t="approve"></button>
+    <span id="approveState" style="font-weight:700;color:var(--ok)"></span></p>
+  </div>
+</section>
+
+<section id="plans"><h2 data-t="plansTitle"></h2><div class="grid" id="planGrid"></div>
+<p style="color:var(--muted);font-size:.85rem" data-t="plansNote"></p></section>
+</div>
+<footer>ClassPulse School — نبض الصف · <span data-t="foot"></span></footer>
+
+<script>
+"use strict";
+const T={
+en:{navFeatures:"Features",navApp:"The app",navStudio:"Activity Studio",navPulse:"Pulse Intelligence",navPlans:"Plans",
+heroTitle:"One platform for the whole school day — that finds <em>why</em> students make mistakes.",
+heroSub:"ClassPulse School replaces the LMS and the interactive activity apps with one bilingual platform, then adds misconception detection, grouping, remedial activities and parent follow-up — always approved by the teacher.",
+heroCta:"Explore the app",demo:"Demo data",demoNote:"All students, scores and numbers on this page are fictional sample data.",
+loop:["Create activity","Students respond","Agent checks work","Misconception groups","Remedial + parent draft","Teacher approves","Follow-up"],
+featTitle:"What your school gets",
+features:[["LMS core","Courses, milestone folders, assignments, gradebook, announcements, calendar, messages, reports and audit log."],
+["Interactive activities","Live quiz games, polls, word clouds, matching, ordering, hotspot, draw-it, Q&A, ranking, flashcards and exit tickets — join by code."],
+["Pulse Intelligence","The agent names the misconception behind each error, groups students by it, and prepares the next step."],
+["Teacher approval","Nothing is published or sent without the teacher. Grades, feedback and parent messages wait for approval."],
+["Arabic + English","Full RTL/LTR interface and parent messages in both languages."],
+["Admin channel","Courses, teachers, classes, subject mapping by grade/branch/section, and content push."]],
+appTitle:"Four roles, one school",roles:["Admin","Teacher","Student","Parent"],
+coursesTitle:"My courses",gradeTitle:"Gradebook (demo)",adminTitle:"School admin",studentTitle:"Student view",parentTitle2:"Parent view",
+adminRows:[["Courses","24"],["Teachers","38"],["Classes","61"],["Pending teacher approvals","7"]],
+studentNote:"Join a live session with the code your teacher shows, open your activities, or upload a photo of your handwritten work.",
+parentNote:"Approved updates about your child's progress, in Arabic or English. Nothing arrives before the teacher approves it.",
+studioTitle:"Activity Studio — pick by lesson phase",studioSub:"Pedagogical templates for every subject: starter, check knowledge, exit ticket.",
+phases:["Starter","Check knowledge","Exit ticket"],
+templates:[["Retrieval practice","5 questions from last week","Starter"],["Hook poll","Vote, then defend your answer","Starter"],["Word cloud","One word: what do you remember?","Starter"],["Think–pair–share","Discuss, then submit together","Starter"],
+["Live quiz game","Timer, points, leaderboard","Check knowledge"],["Misconception probe","Distractors built from known errors","Check knowledge"],["Matching pairs","Drag terms to definitions","Check knowledge"],["Ordering","Sequence the steps correctly","Check knowledge"],["Confidence check","Sure / shaky / guessing","Check knowledge"],
+["3-2-1 reflection","3 learned, 2 questions, 1 idea","Exit ticket"],["Traffic light","Got it / shaky / lost","Exit ticket"],["Muddiest point","What is still unclear?","Exit ticket"]],
+liveTitle:"Live session demo",liveNote:"Students join with this code. Classmates below are simulated (demo data).",
+quizQ:"Which value makes 3x + 5 = 20 true?",quizOpts:["x = 3","x = 5","x = 15","x = 25"],
+quizRight:"Correct — and the agent noted who chose x = 15 (forgot to divide).",quizWrong:"Not quite. The agent groups this error with others who skipped a step.",
+leaderTitle:"Leaderboard (simulated classmates, demo data)",
+pulseTitle:"Pulse Intelligence — misconceptions shrinking",pulseSub:"Groups formed by the error behind the answers, each with a remedial activity and a before/after mini-check. Demo data.",
+groups:[["Forgot to divide after subtracting","Remedial: balance-scale equations","29% → 8% still showing it"],
+["Sign error moving terms","Remedial: sign-flip sorting game","21% → 9% still showing it"],
+["Reads '=' as 'write the answer'","Remedial: true/false equation hunt","17% → 12% still showing it"]],
+heatTitle:"Class heatmap — students × misconceptions (demo data)",heatNote:"Green = misconception gone, red = entrenched. Week-over-week, each cell links to the student's answer evidence.",
+scoreTitle:"Class pulse score trend (demo data, illustrative index)",
+parentTitle:"Parent message — waiting for teacher approval",
+parentMsg:"Hello, this week your child practised solving two-step equations. The main difficulty was forgetting the final division step, so we gave extra balance-scale practice. At home, asking 'what is the last step?' helps a lot. — ClassPulse (demo message)",
+approve:"Approve & send",approved:"✓ Approved by teacher — sent to parent view (demo).",
+plansTitle:"School subscription plans",plansNote:"Illustrative pricing for demonstration only — not a commercial offer.",
+plans:[["Teacher","Free","1 teacher, live activities, Pulse groups"],["School","per student / year","LMS + Activity Studio + Pulse Intelligence, admin channel"],["District","custom","Multi-school, SIS sync, dedicated support"]],
+foot:"Prototype with sample data. No measured learning gains are claimed."},
+ar:{navFeatures:"المميزات",navApp:"التطبيق",navStudio:"استوديو الأنشطة",navPulse:"ذكاء النبض",navPlans:"الخطط",
+heroTitle:"منصة واحدة لليوم الدراسي كله — تكتشف <em>لماذا</em> يخطئ الطالب.",
+heroSub:"ClassPulse School يستبدل نظام إدارة التعلم وتطبيقات الأنشطة التفاعلية بمنصة واحدة ثنائية اللغة، ويضيف اكتشاف الأخطاء المفاهيمية والتجميع والأنشطة العلاجية ومتابعة الأهل — باعتماد المعلم دائمًا.",
+heroCta:"استكشف التطبيق",demo:"بيانات تجريبية",demoNote:"كل الطلاب والعلامات والأرقام في هذه الصفحة بيانات تجريبية وهمية.",
+loop:["إنشاء نشاط","إجابات الطلاب","فحص الوكيل للعمل","مجموعات الأخطاء","علاجي + رسالة أهل","اعتماد المعلم","متابعة"],
+featTitle:"ماذا تحصل مدرستك",
+features:[["نظام إدارة تعلم","مقررات ومجلدات ومهام ودفتر علامات وإعلانات وتقويم ورسائل وتقارير وسجل تدقيق."],
+["أنشطة تفاعلية","مسابقات حية واستطلاعات وسحابة كلمات ومطابقة وترتيب ونقاط ساخنة ورسم وأسئلة وبطاقات وبطاقات خروج — برمز انضمام."],
+["ذكاء النبض","الوكيل يسمي الخطأ المفاهيمي وراء كل إجابة ويجمع الطلاب حسبه ويجهز الخطوة التالية."],
+["اعتماد المعلم","لا شيء يُنشر أو يُرسل بدون المعلم. العلامات والملاحظات ورسائل الأهل بانتظار الاعتماد."],
+["عربي + إنجليزي","واجهة كاملة بالاتجاهين ورسائل أهل باللغتين."],
+["قناة الإدارة","مقررات ومعلمون وصفوف وربط المواد بالصف والفرع والشعبة ودفع المحتوى."]],
+appTitle:"أربعة أدوار، مدرسة واحدة",roles:["الإدارة","المعلم","الطالب","ولي الأمر"],
+coursesTitle:"مقرراتي",gradeTitle:"دفتر العلامات (تجريبي)",adminTitle:"إدارة المدرسة",studentTitle:"عرض الطالب",parentTitle2:"عرض ولي الأمر",
+adminRows:[["المقررات","24"],["المعلمون","38"],["الصفوف","61"],["اعتمادات معلمين بانتظار المراجعة","7"]],
+studentNote:"انضم إلى جلسة حية بالرمز الذي يعرضه معلمك، أو افتح أنشطتك، أو ارفع صورة لعملك المكتوب بخط اليد.",
+parentNote:"تحديثات معتمدة عن تقدم ابنك أو ابنتك، بالعربية أو الإنجليزية. لا يصل شيء قبل اعتماد المعلم.",
+studioTitle:"استوديو الأنشطة — اختر حسب مرحلة الدرس",studioSub:"قوالب تربوية لكل المواد: بداية، تحقق من المعرفة، بطاقة خروج.",
+phases:["بداية الدرس","تحقق من المعرفة","بطاقة خروج"],
+templates:[["استرجاع المعرفة","5 أسئلة من الأسبوع الماضي","Starter"],["استطلاع افتتاحي","صوّت ثم دافع عن إجابتك","Starter"],["سحابة كلمات","كلمة واحدة: ماذا تتذكر؟","Starter"],["فكّر–شارك–ناقش","ناقش ثم سلّم معًا","Starter"],
+["مسابقة حية","مؤقّت ونقاط ولوحة صدارة","Check knowledge"],["كاشف الأخطاء المفاهيمية","مشتتات مبنية من أخطاء معروفة","Check knowledge"],["مطابقة","اسحب المصطلح إلى تعريفه","Check knowledge"],["ترتيب","رتّب الخطوات بشكل صحيح","Check knowledge"],["تحقق من الثقة","متأكد / متردد / أخمّن","Check knowledge"],
+["تأمل 3-2-1","3 تعلمتها، سؤالان، فكرة","Exit ticket"],["إشارة المرور","فهمت / متردد / ضائع","Exit ticket"],["النقطة الأصعب","ما الذي ما زال غير واضح؟","Exit ticket"]],
+liveTitle:"عرض جلسة حية",liveNote:"ينضم الطلاب بهذا الرمز. الزملاء أدناه محاكاة (بيانات تجريبية).",
+quizQ:"أي قيمة تجعل 3x + 5 = 20 صحيحة؟",quizOpts:["x = 3","x = 5","x = 15","x = 25"],
+quizRight:"صحيح — ولاحظ الوكيل من اختار x = 15 (نسي القسمة).",quizWrong:"ليس تمامًا. يجمع الوكيل هذا الخطأ مع من تخطوا خطوة.",
+leaderTitle:"لوحة الصدارة (زملاء محاكاة، بيانات تجريبية)",
+pulseTitle:"ذكاء النبض — الأخطاء المفاهيمية تتقلص",pulseSub:"مجموعات حسب الخطأ وراء الإجابات، لكل منها نشاط علاجي وفحص قبل/بعد. بيانات تجريبية.",
+groups:[["ينسى القسمة بعد الطرح","علاجي: معادلات الميزان","29% ← 8% ما زال يظهر"],
+["خطأ إشارة عند نقل الحدود","علاجي: لعبة فرز قلب الإشارة","21% ← 9% ما زال يظهر"],
+["يقرأ '=' بمعنى اكتب الجواب","علاجي: صيد المعادلات الصحيحة/الخاطئة","17% ← 12% ما زال يظهر"]],
+heatTitle:"الخريطة الحرارية — طلاب × أخطاء مفاهيمية (تجريبي)",heatNote:"الأخضر = اختفى الخطأ، الأحمر = مترسخ. كل خلية مرتبطة بدليل إجابة الطالب أسبوعًا بعد أسبوع.",
+scoreTitle:"اتجاه نتيجة نبض الصف (بيانات تجريبية، مؤشر توضيحي)",
+parentTitle:"رسالة الأهل — بانتظار اعتماد المعلم",
+parentMsg:"مرحبًا، تدرّب ابنكم هذا الأسبوع على حل المعادلات ذات الخطوتين. الصعوبة الأساسية كانت نسيان خطوة القسمة الأخيرة، فأعطيناه تدريبًا إضافيًا بالميزان. في البيت، سؤال «ما الخطوة الأخيرة؟» يساعد كثيرًا. — ClassPulse (رسالة تجريبية)",
+approve:"اعتماد وإرسال",approved:"✓ اعتمدها المعلم — أُرسلت إلى عرض ولي الأمر (تجريبي).",
+plansTitle:"خطط اشتراك المدارس",plansNote:"أسعار توضيحية للعرض فقط — ليست عرضًا تجاريًا.",
+plans:[["المعلم","مجاني","معلم واحد، أنشطة حية، مجموعات النبض"],["المدرسة","لكل طالب / سنة","LMS + استوديو الأنشطة + ذكاء النبض وقناة الإدارة"],["المنطقة التعليمية","مخصص","مدارس متعددة ومزامنة أنظمة ودعم مخصص"]],
+foot:"نموذج أولي ببيانات تجريبية. لا ادعاء بمكاسب تعلم مقاسة."}};
+const COURSES=[["CSC61","Grade 11 Advanced CS & AI","#6c3ce9"],["CSC63","Grade 11 ASP CS & AI","#00a6a6"],["CSC71","Grade 12 CS & AI","#e21b3c"],["CAI61","Machine Learning","#d89e00"],["CAI62","Software Applications","#26890c"]];
+const STUDENTS=["Student A","Student B","Student C","Student D","Student E","Student F"];
+let lang="en",role=1,phase=0,answered=false;
+const $=id=>document.getElementById(id),t=()=>T[lang];
+function render(){
+ document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ document.querySelectorAll("[data-t]").forEach(e=>{e.innerHTML=t()[e.dataset.t]||""});
+ $("langBtn").textContent=lang==="en"?"العربية":"English";
+ $("loop").innerHTML=t().loop.map((s,i)=>(i?"<b>→</b>":"")+"<span>"+s+"</span>").join("");
+ $("featGrid").innerHTML=t().features.map(f=>'<div class="card"><h3>'+f[0]+"</h3><p>"+f[1]+"</p></div>").join("");
+ $("roleBar").innerHTML=t().roles.map((r,i)=>'<button class="'+(i===role?"on":"")+'" onclick="setRole('+i+')">'+r+"</button>").join("");
+ renderRole();
+ $("phaseTabs").innerHTML=t().phases.map((p,i)=>'<button class="'+(i===phase?"on":"")+'" onclick="setPhase('+i+')">'+p+"</button>").join("");
+ const keys=["Starter","Check knowledge","Exit ticket"];
+ $("tplGrid").innerHTML=t().templates.filter(x=>x[2]===keys[phase]).map(x=>'<div class="card"><h3>'+x[0]+"</h3><p>"+x[1]+'</p><p style="margin-top:.6rem"><button class="small" onclick="launch()">'+(lang==="ar"?"إطلاق حي":"Launch live")+"</button></p></div>").join("");
+ renderQuiz();renderPulse();
+ $("planGrid").innerHTML=t().plans.map(p=>'<div class="card"><h3>'+p[0]+'</h3><div class="price">'+p[1]+"</div><p>"+p[2]+"</p></div>").join("");
+ $("parentMsg").textContent=t().parentMsg;
+}
+function renderRole(){
+ const v=$("roleView");
+ if(role===0){v.innerHTML='<div class="card"><h3>'+t().adminTitle+'</h3><table>'+t().adminRows.map(r=>"<tr><td>"+r[0]+"</td><td><b>"+r[1]+"</b></td></tr>").join("")+"</table></div>";return}
+ if(role===2){v.innerHTML='<div class="card"><h3>'+t().studentTitle+"</h3><p>"+t().studentNote+'</p><p style="margin-top:.7rem"><button onclick="launch()">'+(lang==="ar"?"انضم بالرمز 482913":"Join with code 482913")+"</button></p></div>";return}
+ if(role===3){v.innerHTML='<div class="card"><h3>'+t().parentTitle2+"</h3><p>"+t().parentNote+"</p></div>";return}
+ v.innerHTML="<h3 style='margin:.5rem 0'>"+t().coursesTitle+'</h3><div class="grid">'+COURSES.map(c=>'<div class="card"><div class="banner" style="background:'+c[2]+'"></div><h3>'+c[1]+"</h3><p>"+c[0]+" · Milestone 1 · 2 · 3</p></div>").join("")+"</div>"+
+ '<div class="card"><h3>'+t().gradeTitle+"</h3><table><tr><th>Student</th><th>M1</th><th>M2</th><th>M3</th></tr>"+
+ STUDENTS.map((s,i)=>"<tr><td>"+s+"</td><td>"+(70+i*4)+"</td><td>"+(74+i*3)+"</td><td>"+(78+i*3)+"</td></tr>").join("")+"</table></div>";
+}
+function renderQuiz(){
+ $("quizBox").innerHTML="<h3 style='margin-top:1rem'>"+t().quizQ+'</h3><div class="opts">'+
+  t().quizOpts.map((o,i)=>'<button onclick="answer('+i+',this)">'+o+"</button>").join("")+'</div><p id="quizMsg" style="font-weight:700"></p>';
+ const board=[["Student B",940],["You",answered?920:0],["Student D",880],["Student A",810]].sort((a,b)=>b[1]-a[1]);
+ $("leaderBox").innerHTML="<h3>"+t().leaderTitle+"</h3><table>"+board.map((r,i)=>"<tr><td>"+(i+1)+". "+r[0]+"</td><td><b>"+r[1]+"</b></td></tr>").join("")+"</table>";
+}
+function renderPulse(){
+ $("groupGrid").innerHTML=t().groups.map(g=>'<div class="card"><span class="chip">'+t().demo+"</span><h3>"+g[0]+"</h3><p>"+g[1]+"</p><p><b>"+g[2]+"</b></p></div>").join("");
+ const heat=[[3,1,2,0],[2,2,1,1],[1,0,3,1],[0,1,1,0],[2,3,2,2],[1,1,0,0]];
+ $("heat").innerHTML='<div class="hd"></div>'+["M1","M2","M3","M4"].map(m=>'<div class="hd">'+m+"</div>").join("")+
+  STUDENTS.map((s,i)=>"<div>"+s+"</div>"+heat[i].map(h=>'<div class="h'+h+'">'+h+"</div>").join("")).join("");
+ $("scoreBox").innerHTML=[["Week 1",76],["Week 2",81],["Week 3",86],["Week 4",88]].map(w=>'<p style="margin:.4rem 0">'+w[0]+" — <b>"+w[1]+'</b></p><div class="bar"><i style="width:'+w[1]+'%"></i></div>').join("");
+}
+function setRole(i){role=i;render()}
+function setPhase(i){phase=i;render()}
+function launch(){$("joinCode").textContent=String(Math.floor(100+Math.random()*900))+" "+String(Math.floor(100+Math.random()*900));document.getElementById("studio").scrollIntoView({behavior:"smooth"})}
+function answer(i,btn){answered=true;document.querySelectorAll(".opts button").forEach((b,j)=>{b.classList.toggle("right",j===1);if(j===i&&i!==1)b.classList.add("wrong")});
+ $("quizMsg").textContent=i===1?t().quizRight:t().quizWrong;renderQuizKeep()}
+function renderQuizKeep(){const m=$("quizMsg").textContent;renderQuiz();$("quizMsg").textContent=m;
+ document.querySelectorAll(".opts button")[1].classList.add("right")}
+$("langBtn").onclick=()=>{lang=lang==="en"?"ar":"en";render()};
+$("approveBtn").onclick=()=>{$("approveState").textContent=" "+t().approved;$("approveBtn").disabled=true};
+render();
+</script>
+</body>
+</html>
