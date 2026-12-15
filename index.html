@@ -156,7 +156,7 @@ parentMsg:"Hello, this week your child practised solving two-step equations. The
 approve:"Approve & send",approved:"✓ Approved by teacher — sent to parent view (demo).",
 plansTitle:"School subscription plans",plansNote:"Illustrative pricing for demonstration only — not a commercial offer.",
 plans:[["Teacher","Free","1 teacher, live activities, Pulse groups"],["School","per student / year","LMS + Activity Studio + Pulse Intelligence, admin channel"],["District","custom","Multi-school, SIS sync, dedicated support"]],
-foot:"Prototype with sample data. No measured learning gains are claimed."},
+foot:"Prototype with sample data. No measured learning gains are claimed.",you:"You",student:"Student",week:"Week"},
 ar:{navFeatures:"المميزات",navApp:"التطبيق",navStudio:"استوديو الأنشطة",navPulse:"ذكاء النبض",navPlans:"الخطط",
 heroTitle:"منصة واحدة لليوم الدراسي كله — تكتشف <em>لماذا</em> يخطئ الطالب.",
 heroSub:"ClassPulse School يستبدل نظام إدارة التعلم وتطبيقات الأنشطة التفاعلية بمنصة واحدة ثنائية اللغة، ويضيف اكتشاف الأخطاء المفاهيمية والتجميع والأنشطة العلاجية ومتابعة الأهل — باعتماد المعلم دائمًا.",
@@ -194,10 +194,10 @@ parentMsg:"مرحبًا، تدرّب ابنكم هذا الأسبوع على ح�
 approve:"اعتماد وإرسال",approved:"✓ اعتمدها المعلم — أُرسلت إلى عرض ولي الأمر (تجريبي).",
 plansTitle:"خطط اشتراك المدارس",plansNote:"أسعار توضيحية للعرض فقط — ليست عرضًا تجاريًا.",
 plans:[["المعلم","مجاني","معلم واحد، أنشطة حية، مجموعات النبض"],["المدرسة","لكل طالب / سنة","LMS + استوديو الأنشطة + ذكاء النبض وقناة الإدارة"],["المنطقة التعليمية","مخصص","مدارس متعددة ومزامنة أنظمة ودعم مخصص"]],
-foot:"نموذج أولي ببيانات تجريبية. لا ادعاء بمكاسب تعلم مقاسة."}};
+foot:"نموذج أولي ببيانات تجريبية. لا ادعاء بمكاسب تعلم مقاسة.",you:"أنت",student:"الطالب",week:"الأسبوع"}};
 const COURSES=[["CSC61","Grade 11 Advanced CS & AI","#6c3ce9"],["CSC63","Grade 11 ASP CS & AI","#00a6a6"],["CSC71","Grade 12 CS & AI","#e21b3c"],["CAI61","Machine Learning","#d89e00"],["CAI62","Software Applications","#26890c"]];
 const STUDENTS=["Student A","Student B","Student C","Student D","Student E","Student F"];
-let lang="en",role=1,phase=0,answered=false;
+let lang="en",role=1,phase=0,answered=false,picked=-1,approvedOn=false;
 const $=id=>document.getElementById(id),t=()=>T[lang];
 function render(){
  document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
@@ -213,6 +213,7 @@ function render(){
  renderQuiz();renderPulse();
  $("planGrid").innerHTML=t().plans.map(p=>'<div class="card"><h3>'+p[0]+'</h3><div class="price">'+p[1]+"</div><p>"+p[2]+"</p></div>").join("");
  $("parentMsg").textContent=t().parentMsg;
+ $("approveState").textContent=approvedOn?" "+t().approved:"";$("approveBtn").disabled=approvedOn;
 }
 function renderRole(){
  const v=$("roleView");
@@ -220,13 +221,13 @@ function renderRole(){
  if(role===2){v.innerHTML='<div class="card"><h3>'+t().studentTitle+"</h3><p>"+t().studentNote+'</p><p style="margin-top:.7rem"><button onclick="launch()">'+(lang==="ar"?"انضم بالرمز 482913":"Join with code 482913")+"</button></p></div>";return}
  if(role===3){v.innerHTML='<div class="card"><h3>'+t().parentTitle2+"</h3><p>"+t().parentNote+"</p></div>";return}
  v.innerHTML="<h3 style='margin:.5rem 0'>"+t().coursesTitle+'</h3><div class="grid">'+COURSES.map(c=>'<div class="card"><div class="banner" style="background:'+c[2]+'"></div><h3>'+c[1]+"</h3><p>"+c[0]+" · Milestone 1 · 2 · 3</p></div>").join("")+"</div>"+
- '<div class="card"><h3>'+t().gradeTitle+"</h3><table><tr><th>Student</th><th>M1</th><th>M2</th><th>M3</th></tr>"+
+ '<div class="card"><h3>'+t().gradeTitle+"</h3><table><tr><th>"+t().student+"</th><th>M1</th><th>M2</th><th>M3</th></tr>"+
  STUDENTS.map((s,i)=>"<tr><td>"+s+"</td><td>"+(70+i*4)+"</td><td>"+(74+i*3)+"</td><td>"+(78+i*3)+"</td></tr>").join("")+"</table></div>";
 }
 function renderQuiz(){
  $("quizBox").innerHTML="<h3 style='margin-top:1rem'>"+t().quizQ+'</h3><div class="opts">'+
-  t().quizOpts.map((o,i)=>'<button onclick="answer('+i+',this)">'+o+"</button>").join("")+'</div><p id="quizMsg" style="font-weight:700"></p>';
- const board=[["Student B",940],["You",answered?920:0],["Student D",880],["Student A",810]].sort((a,b)=>b[1]-a[1]);
+  t().quizOpts.map((o,i)=>'<button class="'+(answered?(i===1?"right":(i===picked?"wrong":"")):"")+'" onclick="answer('+i+')">'+o+"</button>").join("")+'</div><p id="quizMsg" style="font-weight:700">'+(answered?(picked===1?t().quizRight:t().quizWrong):"")+'</p>';
+ const board=[["Student B",940],[t().you,answered&&picked===1?920:answered?600:0],["Student D",880],["Student A",810]].sort((a,b)=>b[1]-a[1]);
  $("leaderBox").innerHTML="<h3>"+t().leaderTitle+"</h3><table>"+board.map((r,i)=>"<tr><td>"+(i+1)+". "+r[0]+"</td><td><b>"+r[1]+"</b></td></tr>").join("")+"</table>";
 }
 function renderPulse(){
@@ -234,17 +235,14 @@ function renderPulse(){
  const heat=[[3,1,2,0],[2,2,1,1],[1,0,3,1],[0,1,1,0],[2,3,2,2],[1,1,0,0]];
  $("heat").innerHTML='<div class="hd"></div>'+["M1","M2","M3","M4"].map(m=>'<div class="hd">'+m+"</div>").join("")+
   STUDENTS.map((s,i)=>"<div>"+s+"</div>"+heat[i].map(h=>'<div class="h'+h+'">'+h+"</div>").join("")).join("");
- $("scoreBox").innerHTML=[["Week 1",76],["Week 2",81],["Week 3",86],["Week 4",88]].map(w=>'<p style="margin:.4rem 0">'+w[0]+" — <b>"+w[1]+'</b></p><div class="bar"><i style="width:'+w[1]+'%"></i></div>').join("");
+ $("scoreBox").innerHTML=[76,81,86,88].map((w,i)=>[t().week+" "+(i+1),w]).map(w=>'<p style="margin:.4rem 0">'+w[0]+" — <b>"+w[1]+'</b></p><div class="bar"><i style="width:'+w[1]+'%"></i></div>').join("");
 }
 function setRole(i){role=i;render()}
 function setPhase(i){phase=i;render()}
 function launch(){$("joinCode").textContent=String(Math.floor(100+Math.random()*900))+" "+String(Math.floor(100+Math.random()*900));document.getElementById("studio").scrollIntoView({behavior:"smooth"})}
-function answer(i,btn){answered=true;document.querySelectorAll(".opts button").forEach((b,j)=>{b.classList.toggle("right",j===1);if(j===i&&i!==1)b.classList.add("wrong")});
- $("quizMsg").textContent=i===1?t().quizRight:t().quizWrong;renderQuizKeep()}
-function renderQuizKeep(){const m=$("quizMsg").textContent;renderQuiz();$("quizMsg").textContent=m;
- document.querySelectorAll(".opts button")[1].classList.add("right")}
+function answer(i){answered=true;picked=i;renderQuiz()}
 $("langBtn").onclick=()=>{lang=lang==="en"?"ar":"en";render()};
-$("approveBtn").onclick=()=>{$("approveState").textContent=" "+t().approved;$("approveBtn").disabled=true};
+$("approveBtn").onclick=()=>{approvedOn=true;render()};
 render();
 </script>
 </body>

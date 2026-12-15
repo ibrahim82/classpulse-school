@@ -1,0 +1,14 @@
+# Render Blueprint: free static site, no build step.
+services:
+  - type: web
+    name: classpulse-school
+    runtime: static
+    buildCommand: echo "static site, no build"
+    staticPublishPath: ./
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
