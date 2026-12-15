@@ -1,16 +1,16 @@
 "use strict";
 // ClassPulse data layer.
 // Saves the teacher's workspace (classes, students, marks, activities,
-// session reports) in this browser. When the server is configured with a
-// Supabase project and the teacher signs in, the same workspace is synced to
-// the cloud so it follows them to any device.
+// session reports) in this browser. When config.js has a Firebase project
+// and the teacher signs in, the same workspace is synced to Firestore so it
+// follows them to any device.
 
 (function () {
   const KEY = "classpulse.workspace.v1";
   const listeners = new Set();
   let ws = null;
   let saveTimer = null;
-  let cloud = null; // { client, user }
+  let cloud = null; // { f: CPFire connection, user }
   let cloudState = "off"; // off | signed-out | syncing | synced | error
 
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -200,29 +200,41 @@
     }
   }
 
-  // ---------- cloud sync (Supabase, optional) ----------
+  // ---------- cloud sync (Firebase, optional) ----------
+  // Each signed-in teacher has one Firestore document, workspaces/{uid},
+  // holding the whole workspace as JSON. Anonymous accounts (used for live
+  // sessions) never sync.
   const cfg = () => window.CLASSPULSE_CONFIG || {};
-  const cloudConfigured = () => !!(cfg().supabaseUrl && cfg().supabaseKey);
+  const cloudConfigured = () => !!(window.CPFire && window.CPFire.configured());
+  const MAX_CLOUD_BYTES = 900 * 1024; // Firestore allows 1 MiB per document
+  const appUrl = () => new URL("app.html", location.href).href;
 
   function setCloudState(s) {
     cloudState = s;
     emit();
   }
 
+  const teacherOf = (u) => (u && !u.isAnonymous ? u : null);
+
   async function initCloud() {
     if (!cloudConfigured()) return;
     try {
-      const mod = await import("https://esm.sh/@supabase/supabase-js@2");
-      const client = mod.createClient(cfg().supabaseUrl, cfg().supabaseKey, {
-        auth: { persistSession: true, detectSessionInUrl: true },
-      });
-      cloud = { client, user: null };
-      const { data } = await client.auth.getSession();
-      cloud.user = data.session ? data.session.user : null;
-      client.auth.onAuthStateChange((_e, session) => {
-        const was = cloud.user && cloud.user.id;
-        cloud.user = session ? session.user : null;
-        if (cloud.user && cloud.user.id !== was) pullCloud();
+      const f = await window.CPFire.load();
+      cloud = { f, user: teacherOf(f.auth.currentUser) };
+      // Finish an email-link sign-in when the teacher comes back from the email.
+      if (f.sdk.isSignInWithEmailLink(f.auth, location.href)) {
+        let email = localStorage.getItem("cp.signin.email");
+        if (!email) email = window.prompt("Confirm your email address") || "";
+        if (email) {
+          await f.sdk.signInWithEmailLink(f.auth, email, location.href);
+          localStorage.removeItem("cp.signin.email");
+        }
+        history.replaceState(null, "", location.pathname);
+      }
+      f.sdk.onAuthStateChanged(f.auth, (u) => {
+        const was = cloud.user && cloud.user.uid;
+        cloud.user = teacherOf(u);
+        if (cloud.user && cloud.user.uid !== was) pullCloud();
         if (!cloud.user) setCloudState("signed-out");
       });
       if (cloud.user) await pullCloud();
@@ -233,54 +245,61 @@
     }
   }
 
+  const wsDoc = () => cloud.f.sdk.doc(cloud.f.db, "workspaces", cloud.user.uid);
+
   async function pullCloud() {
     if (!cloud || !cloud.user) return;
     setCloudState("syncing");
-    const { data, error } = await cloud.client
-      .from("teacher_workspaces")
-      .select("data, updated_at")
-      .eq("owner_id", cloud.user.id)
-      .maybeSingle();
-    if (error) return setCloudState("error");
-    if (data && data.data && (ws.demo || !ws.updatedAt || new Date(data.updated_at) > new Date(ws.updatedAt))) {
-      ws = normalize(data.data);
-      persistLocal();
-      emit();
-      setCloudState("synced");
-    } else {
-      await pushCloud();
+    try {
+      const snap = await cloud.f.sdk.getDoc(wsDoc());
+      const row = snap.exists() ? snap.data() : null;
+      if (row && row.json && (ws.demo || !ws.updatedAt || new Date(row.updatedAt) > new Date(ws.updatedAt))) {
+        ws = normalize(JSON.parse(row.json));
+        persistLocal();
+        emit();
+        setCloudState("synced");
+      } else {
+        await pushCloud();
+      }
+    } catch (e) {
+      console.error(e);
+      setCloudState("error");
     }
   }
 
   async function pushCloud() {
     if (!cloud || !cloud.user) return;
+    const json = JSON.stringify(ws);
+    if (json.length > MAX_CLOUD_BYTES) return setCloudState("error");
     setCloudState("syncing");
-    const { error } = await cloud.client
-      .from("teacher_workspaces")
-      .upsert({ owner_id: cloud.user.id, data: ws, updated_at: ws.updatedAt });
-    setCloudState(error ? "error" : "synced");
+    try {
+      await cloud.f.sdk.setDoc(wsDoc(), { json, updatedAt: ws.updatedAt || now() });
+      setCloudState("synced");
+    } catch (e) {
+      console.error(e);
+      setCloudState("error");
+    }
   }
 
   async function signInEmail(email) {
     if (!cloud) throw new Error("cloud not configured");
-    const { error } = await cloud.client.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: location.origin + "/app" },
-    });
-    if (error) throw error;
+    await cloud.f.sdk.sendSignInLinkToEmail(cloud.f.auth, email, { url: appUrl(), handleCodeInApp: true });
+    localStorage.setItem("cp.signin.email", email);
   }
 
+  async function signInGoogle() {
+    if (!cloud) throw new Error("cloud not configured");
+    await cloud.f.sdk.signInWithPopup(cloud.f.auth, new cloud.f.sdk.GoogleAuthProvider());
+  }
+
+  // Needs a Microsoft app registration (school IT) added in Firebase first.
   async function signInMicrosoft() {
     if (!cloud) throw new Error("cloud not configured");
-    const { error } = await cloud.client.auth.signInWithOAuth({
-      provider: "azure",
-      options: { scopes: "email", redirectTo: location.origin + "/app" },
-    });
-    if (error) throw error;
+    await cloud.f.sdk.signInWithPopup(cloud.f.auth, new cloud.f.sdk.OAuthProvider("microsoft.com"));
   }
 
   async function signOut() {
-    if (cloud) await cloud.client.auth.signOut();
+    if (cloud) await cloud.f.sdk.signOut(cloud.f.auth);
   }
 
   // ---------- queries ----------
@@ -358,6 +377,7 @@
       state: () => cloudState,
       user: () => (cloud && cloud.user ? cloud.user : null),
       signInEmail,
+      signInGoogle,
       signInMicrosoft,
       signOut,
       syncNow: pushCloud,

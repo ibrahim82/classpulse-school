@@ -59,14 +59,22 @@ Class pulse score trend + before/after per group
   live sessions in memory over Server-Sent Events (`/api/live/...`). The
   answer key never leaves the server; students receive question text and
   options only.
+- `public/js/live-core.js` — the live-session rules (sanitising, scoring,
+  stats, misconception report), shared by the server and the browser.
+- `public/js/live-client.js` — one interface for live sessions with two
+  backends: the server, or Firestore when Firebase is configured. In Firebase
+  mode the teacher's browser keeps the answer key, scores answers from their
+  server timestamps and writes each student's result; `firestore.rules` lets
+  students read only the session's current question and their own records,
+  and accepts one answer per question while it is open.
 - `public/index.html` — product page and guided tour (demo data).
 - `public/app.html` — teacher app: classes, rosters, UAE gradebook (Terms 1–3,
   CA / Quiz-SBQ / Project / SSA / EoT), Al Manhal CSV export, activity
   builder with misconception labels, live host screen, session reports.
 - `public/join.html` — student page for live sessions.
 - `public/js/store.js` — the teacher's workspace saved in the browser
-  (localStorage), with optional sync of the same document to Supabase
-  (`teacher_workspaces`, one row per teacher, Row Level Security).
+  (localStorage), with optional sync of the same document to Firestore
+  (`workspaces/{uid}`, one document per signed-in teacher).
 - Bilingual Arabic (RTL) / English (LTR); all UI strings live in
   `public/js/i18n.js`.
 

@@ -3,7 +3,7 @@
 // No dependencies: plain Node http + Server-Sent Events.
 // Live sessions are kept in memory and expire after a few hours, which is
 // fine for a lesson. Saved school data lives in the browser (and optionally
-// in Supabase), never on this server.
+// in Firebase), never on this server.
 
 const http = require("http");
 const fs = require("fs");
@@ -40,161 +40,15 @@ function newCode() {
   throw new Error("no free code");
 }
 
-function cleanText(v, max) {
-  return String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
-}
-
-function sanitizeActivity(a) {
-  const qs = Array.isArray(a && a.questions) ? a.questions.slice(0, 50) : [];
-  return {
-    title: cleanText(a && a.title, 120) || "Activity",
-    phase: cleanText(a && a.phase, 30),
-    questions: qs.map((q) => {
-      const type = q && q.type === "numeric" ? "numeric" : "mcq";
-      const out = {
-        type,
-        text: cleanText(q && q.text, 500),
-        seconds: Math.min(Math.max(Number(q && q.seconds) || 30, 5), 600),
-      };
-      if (type === "mcq") {
-        out.options = (Array.isArray(q.options) ? q.options : []).slice(0, 6).map((o) => ({
-          text: cleanText(o && o.text, 200),
-          correct: !!(o && o.correct),
-          misconception: cleanText(o && o.misconception, 120),
-        }));
-      } else {
-        out.answer = Number(q && q.answer);
-        out.tolerance = Math.abs(Number(q && q.tolerance) || 0);
-        out.misconceptions = (Array.isArray(q.misconceptions) ? q.misconceptions : [])
-          .slice(0, 6)
-          .map((m) => ({ value: Number(m && m.value), label: cleanText(m && m.label, 120) }))
-          .filter((m) => Number.isFinite(m.value) && m.label);
-      }
-      return out;
-    }),
-  };
-}
-
-// What students may see of a question (never the answer key).
-function publicQuestion(q, index, total) {
-  if (!q) return null;
-  return {
-    index,
-    total,
-    type: q.type,
-    text: q.text,
-    seconds: q.seconds,
-    options: q.type === "mcq" ? q.options.map((o) => o.text) : undefined,
-  };
-}
-
-function isCorrect(q, ans) {
-  if (q.type === "mcq") {
-    const o = q.options[Number(ans)];
-    return !!(o && o.correct);
-  }
-  const n = Number(ans);
-  return Number.isFinite(n) && Math.abs(n - q.answer) <= q.tolerance + 1e-9;
-}
-
-function misconceptionFor(q, ans) {
-  if (q.type === "mcq") {
-    const o = q.options[Number(ans)];
-    return o && !o.correct ? o.misconception || "" : "";
-  }
-  const n = Number(ans);
-  const m = q.misconceptions.find((x) => Math.abs(x.value - n) < 1e-9);
-  return m ? m.label : "";
-}
-
-function scoreboard(s) {
-  return [...s.players.values()]
-    .map((p) => ({ name: p.name, score: p.score }))
-    .sort((a, b) => b.score - a.score);
-}
-
-function questionStats(s, qi) {
-  const q = s.activity.questions[qi];
-  if (!q) return null;
-  const answers = [...s.players.values()].map((p) => p.answers[qi]).filter(Boolean);
-  const counts = q.type === "mcq" ? q.options.map((_, i) => answers.filter((a) => Number(a.value) === i).length) : null;
-  const correct = answers.filter((a) => a.correct).length;
-  return { answered: answers.length, correct, counts };
-}
-
-function hostState(s) {
-  const q = s.activity.questions[s.current];
-  return {
-    code: s.code,
-    status: s.status,
-    title: s.activity.title,
-    current: s.current,
-    total: s.activity.questions.length,
-    question: q || null,
-    revealed: s.revealed,
-    players: [...s.players.values()].map((p) => ({ name: p.name, score: p.score, answered: !!p.answers[s.current] })),
-    stats: questionStats(s, s.current),
-    leaderboard: scoreboard(s).slice(0, 10),
-    report: s.status === "ended" ? sessionReport(s) : null,
-  };
-}
-
-function playerState(s, p) {
-  const q = s.activity.questions[s.current];
-  const mine = p.answers[s.current];
-  const out = {
-    code: s.code,
-    status: s.status,
-    title: s.activity.title,
-    name: p.name,
-    score: p.score,
-    question: s.status === "question" ? publicQuestion(q, s.current, s.activity.questions.length) : null,
-    answered: !!mine,
-    revealed: s.revealed,
-  };
-  if (s.revealed && mine) out.correct = mine.correct;
-  if (s.revealed || s.status === "ended") {
-    const board = scoreboard(s);
-    out.rank = board.findIndex((r) => r.name === p.name) + 1;
-    out.players = board.length;
-  }
-  return out;
-}
-
-// Groups students by the misconception behind their wrong answers.
-function sessionReport(s) {
-  const groups = new Map();
-  const perQuestion = s.activity.questions.map((q, qi) => {
-    const st = questionStats(s, qi);
-    return { text: q.text, answered: st.answered, correct: st.correct };
-  });
-  for (const p of s.players.values()) {
-    s.activity.questions.forEach((q, qi) => {
-      const a = p.answers[qi];
-      if (!a || a.correct) return;
-      const label = a.misconception || "Unlabelled error";
-      if (!groups.has(label)) groups.set(label, { label, students: new Set(), questions: new Set() });
-      const g = groups.get(label);
-      g.students.add(p.name);
-      g.questions.add(qi + 1);
-    });
-  }
-  return {
-    players: s.players.size,
-    perQuestion,
-    groups: [...groups.values()]
-      .map((g) => ({ label: g.label, students: [...g.students].sort(), questions: [...g.questions] }))
-      .sort((a, b) => b.students.length - a.students.length),
-    results: [...s.players.values()]
-      .map((p) => ({
-        name: p.name,
-        score: p.score,
-        correct: p.answers.filter((a) => a && a.correct).length,
-        total: s.activity.questions.length,
-      }))
-      .sort((a, b) => b.score - a.score),
-  };
-}
+const {
+  cleanText,
+  sanitizeActivity,
+  hostState,
+  playerState,
+  isCorrect,
+  misconceptionFor,
+  pointsFor,
+} = require("./public/js/live-core.js");
 
 function send(stream, data) {
   try {
@@ -274,11 +128,17 @@ function securityHeaders(res) {
 }
 
 function configJs() {
-  // Public values only: the Supabase URL and publishable (anon) key are meant
-  // to be visible in the browser. Row Level Security protects the data.
+  // Public values only: the Firebase web config is meant to be visible in the
+  // browser. firestore.rules protects the data.
+  let firebase = {};
+  try {
+    firebase = JSON.parse(process.env.FIREBASE_CONFIG || "{}");
+  } catch (_) {
+    console.error("FIREBASE_CONFIG is not valid JSON; cloud sync is off");
+  }
+  const pick = (k) => (typeof firebase[k] === "string" ? firebase[k] : "");
   const cfg = {
-    supabaseUrl: process.env.SUPABASE_URL || "",
-    supabaseKey: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "",
+    firebase: { apiKey: pick("apiKey"), authDomain: pick("authDomain"), projectId: pick("projectId"), appId: pick("appId") },
     microsoftLogin: process.env.ENABLE_MICROSOFT_LOGIN === "true",
   };
   return "window.CLASSPULSE_CONFIG=" + JSON.stringify(cfg) + ";\n";
@@ -397,9 +257,7 @@ async function api(req, res, url) {
     if (q.type === "mcq" && !(value >= 0 && value < q.options.length)) return json(res, 400, { error: "bad option" });
     if (q.type === "numeric" && !Number.isFinite(value)) return json(res, 400, { error: "not a number" });
     const correct = isCorrect(q, value);
-    const elapsed = (Date.now() - s.startedAt) / 1000;
-    const speed = Math.max(0, 1 - elapsed / q.seconds);
-    const points = correct ? Math.round(500 + 500 * speed) : 0;
+    const points = pointsFor(q, correct, (Date.now() - s.startedAt) / 1000);
     p.score += points;
     p.answers[s.current] = { value, correct, misconception: correct ? "" : misconceptionFor(q, value) };
     broadcast(s);

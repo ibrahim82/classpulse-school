@@ -1,0 +1,96 @@
+rules_version = '2';
+// ClassPulse School: Firestore security rules.
+// Paste this whole file into Firebase console > Firestore Database > Rules,
+// then press Publish.
+//
+// workspaces/{uid}            one teacher's saved workspace (JSON text)
+// live/{code}                 a live session, owned by the teacher who started it
+//   names/{key}               reserves a student name within the session
+//   players/{uid}             a student who joined
+//   answers/{uid}_{question}  one answer per student per question
+//   results/{uid}             score and rank, written by the teacher's browser
+// The answer key never leaves the teacher's browser.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function teacher() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    match /workspaces/{uid} {
+      allow read, delete: if teacher() && request.auth.uid == uid;
+      allow create, update: if teacher() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['json', 'updatedAt'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 950000
+        && request.resource.data.updatedAt is string;
+    }
+
+    match /live/{code} {
+      function session() {
+        return get(/databases/$(database)/documents/live/$(code)).data;
+      }
+      function isHost() {
+        return signedIn() && session().owner == request.auth.uid;
+      }
+      function joined() {
+        return exists(/databases/$(database)/documents/live/$(code)/players/$(request.auth.uid));
+      }
+
+      // Anyone signed in (students use anonymous accounts) can read a session
+      // by its code. It holds only the title and the current question's text.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code.matches('^[0-9]{6}$')
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner', 'title', 'status', 'current', 'revealed', 'total', 'question', 'starts', 'createdAt']);
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == resource.data.owner;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      match /names/{key} {
+        allow create: if signedIn() && key.size() <= 120
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid
+          && session().status != 'ended';
+        allow delete: if isHost();
+      }
+
+      match /players/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow read: if isHost();
+        allow create: if signedIn() && request.auth.uid == uid
+          && session().status != 'ended'
+          && request.resource.data.keys().hasOnly(['name', 'key', 'joinedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.joinedAt == request.time
+          && getAfter(/databases/$(database)/documents/live/$(code)/names/$(request.resource.data.key)).data.uid == uid;
+        allow delete: if isHost();
+      }
+
+      match /answers/{answerId} {
+        allow create: if signedIn() && joined()
+          && request.resource.data.keys().hasOnly(['uid', 'q', 'value', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.q is int
+          && answerId == request.auth.uid + '_' + string(request.resource.data.q)
+          && request.resource.data.value is number
+          && request.resource.data.at == request.time
+          && session().status == 'question'
+          && session().current == request.resource.data.q
+          && session().revealed == false;
+        allow read: if isHost()
+          || (signedIn() && resource.data.uid == request.auth.uid);
+      }
+
+      match /results/{uid} {
+        allow read: if isHost() || (signedIn() && request.auth.uid == uid);
+        allow write: if isHost();
+      }
+    }
+  }
+}
