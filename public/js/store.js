@@ -265,7 +265,7 @@
     if (!cloud) throw new Error("cloud not configured");
     const { error } = await cloud.client.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: location.origin + "/app" },
+      options: { emailRedirectTo: new URL("app.html", location.href).href },
     });
     if (error) throw error;
   }
@@ -274,7 +274,7 @@
     if (!cloud) throw new Error("cloud not configured");
     const { error } = await cloud.client.auth.signInWithOAuth({
       provider: "azure",
-      options: { scopes: "email", redirectTo: location.origin + "/app" },
+      options: { scopes: "email", redirectTo: new URL("app.html", location.href).href },
     });
     if (error) throw error;
   }

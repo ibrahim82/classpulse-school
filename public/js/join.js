@@ -85,7 +85,7 @@
     const name = $("#name").value.trim();
     if (code.length !== 6 || !name) return;
     try {
-      const r = await fetch("/api/live/" + code + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+      const r = await fetch("api/live/" + code + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 404) return toast(t("notFound"));
       if (r.status === 409 && j.error === "name taken") return toast(t("nameTaken"));
@@ -103,7 +103,7 @@
 
   function connect() {
     if (es) es.close();
-    es = new EventSource("/api/live/" + me.code + "/play?player=" + encodeURIComponent(me.playerId));
+    es = new EventSource("api/live/" + me.code + "/play?player=" + encodeURIComponent(me.playerId));
     es.onmessage = (ev) => {
       st = JSON.parse(ev.data);
       render();
@@ -114,7 +114,7 @@
     };
     es.onerror = async () => {
       try {
-        const r = await fetch("/api/live/" + me.code);
+        const r = await fetch("api/live/" + me.code);
         if (r.status === 404) {
           es.close();
           sessionStorage.removeItem("cp.player");
@@ -133,7 +133,7 @@
     if (sending) return;
     sending = true;
     try {
-      const r = await fetch("/api/live/" + me.code + "/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ player: me.playerId, value }) });
+      const r = await fetch("api/live/" + me.code + "/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ player: me.playerId, value }) });
       if (!r.ok) {
         const j = await r.json().catch(() => ({}));
         if (j.error === "not accepting answers") toast(t("tooLate"));

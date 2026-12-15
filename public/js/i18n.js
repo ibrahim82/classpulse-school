@@ -119,7 +119,7 @@ window.CP_I18N = {
     addToGradebook: "Add as gradebook mark",
     addedToGradebook: "Added for {n} students. {m} names did not match the roster.",
     newSession: "Start another session",
-    liveOffline: "Live sessions need the ClassPulse server. Open the app from its web address, not as a file.",
+    liveOffline: "Live sessions need the ClassPulse live server, which this address doesn't have yet. Classes, the gradebook, activities and reports all work here.",
     sessionLost: "The live session is no longer on the server.",
     questionOf: "Question {i} of {n}",
     // reports
@@ -281,7 +281,7 @@ window.CP_I18N = {
     addToGradebook: "إضافة كعلامة في الدفتر",
     addedToGradebook: "أُضيفت لـ {n} طالب. {m} اسم لم يطابق القائمة.",
     newSession: "بدء جلسة أخرى",
-    liveOffline: "الجلسات الحية تحتاج خادم ClassPulse. افتح التطبيق من عنوانه على الويب وليس كملف.",
+    liveOffline: "الجلسات الحية تحتاج خادم ClassPulse المباشر، وهذا العنوان لا يحتويه بعد. الصفوف ودفتر العلامات والأنشطة والتقارير تعمل هنا.",
     sessionLost: "الجلسة الحية لم تعد موجودة على الخادم.",
     questionOf: "السؤال {i} من {n}",
     reports: "تقارير الجلسات المحفوظة",

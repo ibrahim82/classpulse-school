@@ -10,6 +10,7 @@
     term: null,
     editing: null, // activity draft being edited
     live: null, // { code, hostToken, state, es }
+    serverOk: null, // false on static hosting (e.g. GitHub Pages): no live sessions
   };
   const lang = () => S.get().settings.lang || "en";
   const t = (k, v) => window.cpT(lang(), k, v);
@@ -284,7 +285,7 @@
     if (!a) return;
     if (location.protocol === "file:") return toast(t("liveOffline"));
     try {
-      const r = await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activity: a }) });
+      const r = await fetch("api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activity: a }) });
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json();
       const saved = { code: j.code, hostToken: j.hostToken, activityId: a.id, title: a.title, savedReport: false };
@@ -301,7 +302,7 @@
   function connectLive(saved) {
     if (ui.live && ui.live.es) ui.live.es.close();
     ui.live = { ...saved, state: null, es: null };
-    const es = new EventSource("/api/live/" + encodeURIComponent(saved.code) + "/host?token=" + encodeURIComponent(saved.hostToken));
+    const es = new EventSource("api/live/" + encodeURIComponent(saved.code) + "/host?token=" + encodeURIComponent(saved.hostToken));
     ui.live.es = es;
     es.onmessage = (ev) => {
       ui.live.state = JSON.parse(ev.data);
@@ -311,7 +312,7 @@
     es.onerror = async () => {
       // If the server forgot the session (restart), stop retrying.
       try {
-        const r = await fetch("/api/live/" + encodeURIComponent(saved.code));
+        const r = await fetch("api/live/" + encodeURIComponent(saved.code));
         if (r.status === 404) {
           es.close();
           sessionStorage.removeItem("cp.live");
@@ -341,15 +342,16 @@
 
   async function control(op) {
     if (!ui.live) return;
-    await fetch("/api/live/" + encodeURIComponent(ui.live.code) + "/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: ui.live.hostToken, op }) });
+    await fetch("api/live/" + encodeURIComponent(ui.live.code) + "/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: ui.live.hostToken, op }) });
   }
 
   function joinUrl() {
-    return location.origin + "/join";
+    return new URL(location.pathname.endsWith(".html") ? "join.html" : "join", location.href).href;
   }
 
   function viewLive() {
     const w = S.get();
+    if (!ui.live && ui.serverOk === false) return '<div class="card"><h2>' + t("liveTitle") + '</h2><p class="muted">' + t("liveOffline") + "</p></div>";
     if (!ui.live) {
       if (!w.activities.length) return '<div class="card">' + t("noActivities") + "</div>";
       return (
@@ -827,4 +829,11 @@
   if (saved && location.protocol !== "file:") connectLive(saved);
   render();
   S.cloud.init();
+  fetch("healthz", { cache: "no-store" })
+    .then((r) => r.ok && r.headers.get("content-type").includes("json"))
+    .catch(() => false)
+    .then((ok) => {
+      ui.serverOk = !!ok;
+      if (ui.tab === "live") render();
+    });
 })();
