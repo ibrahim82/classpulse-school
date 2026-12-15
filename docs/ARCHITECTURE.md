@@ -55,15 +55,20 @@ Class pulse score trend + before/after per group
 
 ## This repository (prototype)
 
-- `index.html` — single self-contained file, vanilla HTML/CSS/JS, no external
-  dependencies, works offline and on GitHub Pages.
-- Bilingual Arabic (RTL) / English (LTR) with a language toggle; all UI strings
-  come from one dictionary so new languages are a data change, not a rewrite.
-- All data is in-memory sample data, labelled "demo data" in the UI. Live-quiz
-  classmates are simulated and labelled. Uploaded-file reading in the full
-  product concept is simulated in the prototype and labelled as such.
-- Responsive layout: phone, tablet, desktop; large touch targets for classroom
-  use on student devices.
+- `server.js` — plain Node server (no dependencies): serves `public/` and runs
+  live sessions in memory over Server-Sent Events (`/api/live/...`). The
+  answer key never leaves the server; students receive question text and
+  options only.
+- `public/index.html` — product page and guided tour (demo data).
+- `public/app.html` — teacher app: classes, rosters, UAE gradebook (Terms 1–3,
+  CA / Quiz-SBQ / Project / SSA / EoT), Al Manhal CSV export, activity
+  builder with misconception labels, live host screen, session reports.
+- `public/join.html` — student page for live sessions.
+- `public/js/store.js` — the teacher's workspace saved in the browser
+  (localStorage), with optional sync of the same document to Supabase
+  (`teacher_workspaces`, one row per teacher, Row Level Security).
+- Bilingual Arabic (RTL) / English (LTR); all UI strings live in
+  `public/js/i18n.js`.
 
 ## Production architecture (planned)
 

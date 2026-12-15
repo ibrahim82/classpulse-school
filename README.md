@@ -92,40 +92,100 @@ straight into Pulse Intelligence.
 
 ## Run it
 
-No build step, no dependencies. Open the app:
+Needs Node 18 or newer. No packages to install, no build step.
 
 ```bash
-# option 1: just open the file
-open index.html        # macOS   (xdg-open on Linux)
-
-# option 2: serve it locally
-python3 -m http.server 8000
-# then visit http://localhost:8000
+node server.js          # or: npm start
+# then open http://localhost:8000
 ```
 
-`index.html` is a single self-contained file (vanilla HTML/CSS/JS): a
-standalone demonstration of the product concept that can be reviewed and
-deployed anywhere static hosting works, including GitHub Pages. It is a
-condensed demo of the fuller ClassPulse School prototype, not the production
-multi-school platform; saved accounts, tenancy and the full activity library
-live in the roadmap below.
+- `/` the product page (landing + guided tour)
+- `/app` the teacher app: classes, gradebook, activities, live sessions, reports
+- `/join` the student page: join a live session with a 6-digit code on any device
+
+Tests: `npm test` runs a full live session (host + three students) against the server.
+
+## What works today
+
+- **Classes and rosters**: add classes and students, or paste a roster copied
+  from Excel / Al Manhal (ID and name columns).
+- **UAE gradebook**: Terms 1–3; assessment types Continuous assessment,
+  Quiz / SBQ, Project, SSA and End-of-term exam; marks out of each total;
+  term average; students below the pass mark (60 by default) flagged.
+- **Al Manhal export**: one CSV per class and term, one row per student in
+  student-ID order, ready to copy into the school gradebook. Check the
+  columns against your Al Manhal screen; the layout is not an official format.
+- **Activity builder**: multiple choice and number-answer questions, timer per
+  question, and a misconception label on every wrong answer.
+- **Live sessions across devices**: the teacher opens a session, students join
+  at `/join` with the code, answers arrive live, the teacher reveals answers,
+  points reward speed, and the leaderboard updates.
+- **Misconception report**: when a session ends, students are grouped by the
+  misconception behind their wrong answers, with a parent-message draft per
+  group for the teacher to review and copy. Results can be added to the
+  gradebook as a quiz mark (matched to the roster by name or ID).
+- **Arabic and English** throughout, with right-to-left layout.
+- **Saving**: everything saves in the teacher's browser at once, with backup
+  download and restore. Optional cloud sync (below) makes it follow the
+  teacher to any device.
+
+Live sessions are kept in the server's memory for up to 4 hours, which covers
+a lesson. Saved school data never lives on this server.
+
+## Cloud sync and sign-in (optional)
+
+1. Create a Supabase project and run `supabase/schema.sql` in its SQL editor.
+   Each teacher can only read and write their own workspace (Row Level Security).
+2. Set these environment variables on the server (Render dashboard):
+   - `SUPABASE_URL` the project URL
+   - `SUPABASE_PUBLISHABLE_KEY` the publishable (anon) key. It is safe in the browser.
+3. Teachers sign in from **Settings** with an emailed link.
+4. Microsoft 365 sign-in: register an app in Microsoft Entra ID (school IT),
+   add it as the Azure provider in Supabase Auth, then set
+   `ENABLE_MICROSOFT_LOGIN=true`.
+
+Data note: Supabase does not offer a UAE region. For a school pilot, check the
+school's and regulator's data rules (PDPL; ADEK Digital Policy for Abu Dhabi
+schools) before storing real student data, and use first names or initials in
+demos.
+
+## Deploy on Render (free)
+
+`render.yaml` describes one free Node web service (`node server.js`, health
+check `/healthz`). Render needs access to this repository through its GitHub
+app. Free services sleep when idle, so the first visit after a quiet spell
+takes up to a minute.
+
+Scope: this is a working prototype for demonstrations and a classroom pilot,
+not the production multi-school platform. School tenancy, single sign-on and
+the full activity library are on the roadmap below.
 
 ## Repository layout
 
 ```
 classpulse-school/
-├── index.html            # the standalone interactive app (landing + 4 roles)
+├── server.js             # web server + live sessions (no dependencies)
+├── package.json
+├── render.yaml           # Render blueprint (free web service)
+├── public/
+│   ├── index.html        # product page and guided tour
+│   ├── app.html          # teacher app
+│   ├── join.html         # student join page
+│   ├── css/app.css
+│   └── js/               # i18n.js, store.js (saving + sync), app.js, join.js
+├── supabase/schema.sql   # optional cloud sync table + security rules
+├── test/live.test.js
+├── docs/ARCHITECTURE.md
 ├── README.md             # this file
-├── LICENSE               # Proprietary — all rights reserved
-└── docs/
-    └── ARCHITECTURE.md   # product + technical architecture, data model, roadmap
+└── LICENSE               # Proprietary — all rights reserved
 ```
 
 ## Roadmap
 
-- [ ] Real accounts and school tenancy (Admin-provisioned rosters, SSO)
-- [ ] Backend API + database for courses, activities, submissions, approvals
-- [ ] Real-time live sessions (WebSockets) with student devices
+- [x] Saved data per teacher, with optional cloud sync and sign-in
+- [ ] School tenancy (Admin-provisioned rosters, Microsoft / UAE PASS SSO)
+- [ ] Backend database for submissions and approvals
+- [x] Real-time live sessions with student devices
 - [ ] Agent marking service: rubric-based checking of typed and uploaded work
 - [ ] Misconception library expansion per subject and grade
 - [ ] Grade export to school record systems (teacher-approved)
