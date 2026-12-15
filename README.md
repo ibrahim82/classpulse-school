@@ -103,9 +103,12 @@ python3 -m http.server 8000
 # then visit http://localhost:8000
 ```
 
-`index.html` is a single self-contained file (vanilla HTML/CSS/JS) so the whole
-product concept can be reviewed, forked and deployed anywhere static hosting
-works, including GitHub Pages.
+`index.html` is a single self-contained file (vanilla HTML/CSS/JS): a
+standalone demonstration of the product concept that can be reviewed and
+deployed anywhere static hosting works, including GitHub Pages. It is a
+condensed demo of the fuller ClassPulse School prototype, not the production
+multi-school platform; saved accounts, tenancy and the full activity library
+live in the roadmap below.
 
 ## Repository layout
 
@@ -113,7 +116,7 @@ works, including GitHub Pages.
 classpulse-school/
 ├── index.html            # the standalone interactive app (landing + 4 roles)
 ├── README.md             # this file
-├── LICENSE               # MIT
+├── LICENSE               # Proprietary — all rights reserved
 └── docs/
     └── ARCHITECTURE.md   # product + technical architecture, data model, roadmap
 ```
@@ -137,4 +140,6 @@ Championship (Societal category) and for real classroom use after the pilot.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Proprietary — all rights reserved. See [LICENSE](LICENSE). No permission is
+granted to use, copy, modify or distribute this software without the prior
+written permission of Ibrahem Nofal.
