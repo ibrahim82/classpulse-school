@@ -8,7 +8,7 @@
   const params = new URLSearchParams(location.search);
   let me = null; // { code, playerId, name }
   let st = null;
-  let es = null;
+  let stop = null;
   let sending = false;
 
   function toast(m) {
@@ -80,65 +80,60 @@
     }
   }
 
+  const live = () => window.CPLive.api;
+
   async function join() {
     const code = $("#code").value.replace(/\D/g, "");
     const name = $("#name").value.trim();
     if (code.length !== 6 || !name) return;
     try {
-      const r = await fetch("api/live/" + code + "/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 404) return toast(t("notFound"));
-      if (r.status === 409 && j.error === "name taken") return toast(t("nameTaken"));
-      if (r.status === 409 && j.error === "session ended") return toast(t("ended"));
-      if (!r.ok) return toast(j.error || "Error");
-      me = { code, playerId: j.playerId, name: j.name };
+      me = await live().join(code, name);
+      me.mode = window.CPLive.mode;
       localStorage.setItem("cp.join.name", name);
       sessionStorage.setItem("cp.player", JSON.stringify(me));
       connect();
       render();
-    } catch (_) {
-      toast(t("notFound"));
+    } catch (e) {
+      me = null;
+      const known = { notFound: "notFound", nameTaken: "nameTaken", ended: "ended" };
+      toast(known[e.code] ? t(known[e.code]) : e.code === "failed" ? e.message : t("notFound"));
     }
   }
 
   function connect() {
-    if (es) es.close();
-    es = new EventSource("api/live/" + me.code + "/play?player=" + encodeURIComponent(me.playerId));
-    es.onmessage = (ev) => {
-      st = JSON.parse(ev.data);
-      render();
-      if (st.status === "ended") {
-        es.close();
-        sessionStorage.removeItem("cp.player");
-      }
-    };
-    es.onerror = async () => {
-      try {
-        const r = await fetch("api/live/" + me.code);
-        if (r.status === 404) {
-          es.close();
+    if (stop) stop();
+    const mine = me;
+    stop = live().watchPlayer(
+      mine,
+      (state) => {
+        if (me !== mine) return;
+        st = state;
+        render();
+        if (st.status === "ended") {
+          if (stop) stop();
           sessionStorage.removeItem("cp.player");
-          me = null;
-          st = null;
-          toast(t("notFound"));
-          render();
         }
-      } catch (_) {
-        /* retrying */
+      },
+      () => {
+        if (me !== mine) return;
+        if (stop) stop();
+        sessionStorage.removeItem("cp.player");
+        me = null;
+        st = null;
+        toast(t("notFound"));
+        render();
       }
-    };
+    );
   }
 
   async function answer(value) {
     if (sending) return;
     sending = true;
     try {
-      const r = await fetch("api/live/" + me.code + "/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ player: me.playerId, value }) });
-      if (!r.ok) {
-        const j = await r.json().catch(() => ({}));
-        if (j.error === "not accepting answers") toast(t("tooLate"));
-        else if (j.error) toast(j.error);
-      }
+      await live().answer(me, value);
+    } catch (e) {
+      if (e.code === "tooLate") toast(t("tooLate"));
+      else toast(e.message || "Error");
     } finally {
       sending = false;
     }
@@ -152,7 +147,7 @@
 
   try {
     const saved = JSON.parse(sessionStorage.getItem("cp.player") || "null");
-    if (saved && (!params.get("code") || params.get("code") === saved.code)) {
+    if (saved && (saved.mode || "server") === window.CPLive.mode && (!params.get("code") || params.get("code") === saved.code)) {
       me = saved;
       connect();
     }

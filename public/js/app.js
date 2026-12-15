@@ -283,47 +283,48 @@
   async function startLive(activityId) {
     const a = S.get().activities.find((x) => x.id === activityId);
     if (!a) return;
-    if (location.protocol === "file:") return toast(t("liveOffline"));
+    if (location.protocol === "file:" || !liveAvailable()) return toast(t("liveOffline"));
     try {
-      const r = await fetch("api/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activity: a }) });
-      if (!r.ok) throw new Error(String(r.status));
-      const j = await r.json();
-      const saved = { code: j.code, hostToken: j.hostToken, activityId: a.id, title: a.title, savedReport: false };
+      const j = await window.CPLive.api.create(a);
+      const saved = { code: j.code, hostToken: j.hostToken, mode: window.CPLive.mode, activityId: a.id, title: a.title, savedReport: false };
       sessionStorage.setItem("cp.live", JSON.stringify(saved));
       ui.tab = "live";
       sessionStorage.setItem("cp.tab", "live");
       connectLive(saved);
       render();
     } catch (e) {
-      toast(t("liveOffline"));
+      console.error(e);
+      toast(window.CPLive.mode === "firebase" ? t("liveCloudError") : t("liveOffline"));
     }
   }
 
+  // Live sessions work through the ClassPulse server or, when it's set up,
+  // through Firebase (which needs no server, e.g. on GitHub Pages).
+  const liveAvailable = () => window.CPLive.mode === "firebase" || ui.serverOk !== false;
+
   function connectLive(saved) {
-    if (ui.live && ui.live.es) ui.live.es.close();
-    ui.live = { ...saved, state: null, es: null };
-    const es = new EventSource("api/live/" + encodeURIComponent(saved.code) + "/host?token=" + encodeURIComponent(saved.hostToken));
-    ui.live.es = es;
-    es.onmessage = (ev) => {
-      ui.live.state = JSON.parse(ev.data);
-      if (ui.live.state.status === "ended" && ui.live.state.report && !ui.live.savedReport) saveReport();
-      if (ui.tab === "live") render();
-    };
-    es.onerror = async () => {
-      // If the server forgot the session (restart), stop retrying.
-      try {
-        const r = await fetch("api/live/" + encodeURIComponent(saved.code));
-        if (r.status === 404) {
-          es.close();
-          sessionStorage.removeItem("cp.live");
-          ui.live = null;
-          toast(t("sessionLost"));
-          if (ui.tab === "live") render();
-        }
-      } catch (_) {
-        /* network blip: EventSource retries */
+    if (ui.live && ui.live.stop) ui.live.stop();
+    const live = { ...saved, state: null, stop: null };
+    ui.live = live;
+    const activity = S.get().activities.find((x) => x.id === saved.activityId);
+    live.stop = window.CPLive.api.watchHost(
+      live,
+      activity,
+      (state) => {
+        if (ui.live !== live) return;
+        live.state = state;
+        if (state.status === "ended" && state.report && !live.savedReport) saveReport();
+        if (ui.tab === "live") render();
+      },
+      () => {
+        if (ui.live !== live) return;
+        if (live.stop) live.stop();
+        sessionStorage.removeItem("cp.live");
+        ui.live = null;
+        toast(t("sessionLost"));
+        if (ui.tab === "live") render();
       }
-    };
+    );
   }
 
   function saveReport() {
@@ -340,9 +341,14 @@
     });
   }
 
-  async function control(op) {
+  async function control(op, extra) {
     if (!ui.live) return;
-    await fetch("api/live/" + encodeURIComponent(ui.live.code) + "/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: ui.live.hostToken, op }) });
+    try {
+      await window.CPLive.api.control(ui.live, op, extra);
+    } catch (e) {
+      console.error(e);
+      toast(t("liveCloudError"));
+    }
   }
 
   function joinUrl() {
@@ -351,7 +357,7 @@
 
   function viewLive() {
     const w = S.get();
-    if (!ui.live && ui.serverOk === false) return '<div class="card"><h2>' + t("liveTitle") + '</h2><p class="muted">' + t("liveOffline") + "</p></div>";
+    if (!ui.live && !liveAvailable()) return '<div class="card"><h2>' + t("liveTitle") + '</h2><p class="muted">' + t("liveOffline") + "</p></div>";
     if (!ui.live) {
       if (!w.activities.length) return '<div class="card">' + t("noActivities") + "</div>";
       return (
@@ -465,7 +471,8 @@
     else if (user) account = "<p>" + esc(t("signedInAs", { e: user.email || "" })) + '</p><p style="margin-top:.5rem"><button class="ghost" data-action="signOut">' + t("signOut") + "</button></p>";
     else
       account =
-        (S.cloud.microsoftEnabled() ? '<p><button data-action="msLogin">' + t("msLogin") + "</button></p>" : "") +
+        '<p class="muted small">' + t("cloudHint") + '</p><p style="margin-top:.5rem"><button data-action="googleLogin">' + t("googleLogin") + "</button>" +
+        (S.cloud.microsoftEnabled() ? ' <button data-action="msLogin">' + t("msLogin") + "</button>" : "") + "</p>" +
         '<div class="row" style="margin-top:.5rem"><div><input id="loginEmail" type="email" placeholder="' + esc(t("emailPh")) + '"></div><div class="fit"><button class="ghost" data-action="emailLogin">' + t("sendLink") + "</button></div></div>";
     return (
       '<div class="card"><h2>' + t("settings") + '</h2><div class="row"><div><label>' + t("language") + '</label><select data-change="lang"><option value="en"' + (lang() === "en" ? " selected" : "") + '>English</option><option value="ar"' + (lang() === "ar" ? " selected" : "") + '>العربية</option></select></div><div><label>' + t("currentTerm") + '</label><select data-change="curTerm">' +
@@ -653,7 +660,7 @@
       control(el.dataset.op);
     },
     newLive() {
-      if (ui.live && ui.live.es) ui.live.es.close();
+      if (ui.live && ui.live.stop) ui.live.stop();
       ui.live = null;
       sessionStorage.removeItem("cp.live");
       render();
@@ -704,6 +711,13 @@
       try {
         await S.cloud.signInEmail(e);
         toast(t("linkSent"));
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    },
+    async googleLogin() {
+      try {
+        await S.cloud.signInGoogle();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -826,7 +840,10 @@
   S.load();
   if (!TABS.includes(ui.tab)) ui.tab = "classes";
   const saved = liveSaved();
-  if (saved && location.protocol !== "file:") connectLive(saved);
+  if (saved && location.protocol !== "file:") {
+    if ((saved.mode || "server") === window.CPLive.mode) connectLive(saved);
+    else sessionStorage.removeItem("cp.live");
+  }
   render();
   S.cloud.init();
   fetch("healthz", { cache: "no-store" })

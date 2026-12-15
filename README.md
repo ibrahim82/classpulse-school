@@ -129,32 +129,57 @@ Tests: `npm test` runs a full live session (host + three students) against the s
   download and restore. Optional cloud sync (below) makes it follow the
   teacher to any device.
 
-Live sessions are kept in the server's memory for up to 4 hours, which covers
-a lesson. Saved school data never lives on this server.
+Live sessions run in one of two ways. On the ClassPulse server they are kept
+in memory for up to 4 hours. With Firebase set up (below) they run through
+Firestore instead, so no server is needed and they work on GitHub Pages.
+Either way the answer key stays with the teacher: students only receive the
+question text and their own result.
 
-## Cloud sync and sign-in (optional)
+## Cloud sync, sign-in and live sessions with Firebase (optional, free)
 
-1. Create a Supabase project and run `supabase/schema.sql` in its SQL editor.
-   Each teacher can only read and write their own workspace (Row Level Security).
-2. Set these environment variables on the server (Render dashboard):
-   - `SUPABASE_URL` the project URL
-   - `SUPABASE_PUBLISHABLE_KEY` the publishable (anon) key. It is safe in the browser.
-3. Teachers sign in from **Settings** with an emailed link.
-4. Microsoft 365 sign-in: register an app in Microsoft Entra ID (school IT),
-   add it as the Azure provider in Supabase Auth, then set
-   `ENABLE_MICROSOFT_LOGIN=true`.
+Firebase's free Spark plan needs no payment card and covers a class pilot
+easily (Firestore: 1 GiB stored, 50,000 reads and 20,000 writes a day; see
+https://firebase.google.com/pricing).
 
-Data note: Supabase does not offer a UAE region. For a school pilot, check the
-school's and regulator's data rules (PDPL; ADEK Digital Policy for Abu Dhabi
-schools) before storing real student data, and use first names or initials in
-demos.
+1. Go to https://console.firebase.google.com, **Create a project** (Google
+   Analytics can be turned off). Stay on the free **Spark** plan.
+2. **Build > Firestore Database > Create database**, production mode, any
+   location. Then open its **Rules** tab, paste all of `firestore.rules` and
+   press **Publish**.
+3. **Build > Authentication > Get started > Sign-in method**, turn on:
+   **Anonymous** (students joining live sessions), **Google**, and
+   **Email/Password** with **Email link (passwordless sign-in)** (teachers).
+4. **Authentication > Settings > Authorized domains > Add domain**: the site's
+   address, for example `ibrahim82.github.io`.
+5. **Project settings > General > Your apps > Web (`</>`)**, register an app
+   (no Hosting needed) and copy `apiKey`, `authDomain`, `projectId` and
+   `appId` into `public/config.js`. These are public values by design; the
+   rules protect the data. On the Node server, set them instead as one line
+   of JSON in the `FIREBASE_CONFIG` environment variable.
+6. Microsoft 365 sign-in (optional): school IT registers an app in Microsoft
+   Entra ID, add it under **Sign-in method > Microsoft**, then set
+   `microsoftLogin: true` in `config.js` (or `ENABLE_MICROSOFT_LOGIN=true`).
 
-## Deploy on Render (free)
+Teachers sign in from **Settings**; their workspace then follows them to any
+device. Without Firebase, everything still works and saves in the browser.
 
-`render.yaml` describes one free Node web service (`node server.js`, health
-check `/healthz`). Render needs access to this repository through its GitHub
-app. Free services sleep when idle, so the first visit after a quiet spell
-takes up to a minute.
+Data note: check the school's and regulator's data rules (UAE PDPL; ADEK
+Digital Policy for Abu Dhabi schools) before storing real student data, and
+use first names or initials in demos.
+
+Testing: `npm install` then `npm run test:firebase` runs a whole live session,
+cloud sync and the security rules against the local Firebase emulators (needs
+Java). `npm run build:firebase` rebuilds `public/vendor/firebase.js`, the
+bundled Firebase SDK, so the site doesn't depend on a CDN.
+
+## Deploy
+
+- **GitHub Pages**: publish the contents of `public/` (static files only).
+  Live sessions need Firebase there.
+- **Render (free)**: `render.yaml` describes one free Node web service (`node
+  server.js`, health check `/healthz`). Render needs access to this repository
+  through its GitHub app. Free services sleep when idle, so the first visit
+  after a quiet spell takes up to a minute.
 
 Scope: this is a working prototype for demonstrations and a classroom pilot,
 not the production multi-school platform. School tenancy, single sign-on and
@@ -164,7 +189,7 @@ the full activity library are on the roadmap below.
 
 ```
 classpulse-school/
-├── server.js             # web server + live sessions (no dependencies)
+├── server.js             # web server + live sessions (no runtime dependencies)
 ├── package.json
 ├── render.yaml           # Render blueprint (free web service)
 ├── public/
@@ -172,9 +197,15 @@ classpulse-school/
 │   ├── app.html          # teacher app
 │   ├── join.html         # student join page
 │   ├── css/app.css
-│   └── js/               # i18n.js, store.js (saving + sync), app.js, join.js
-├── supabase/schema.sql   # optional cloud sync table + security rules
-├── test/live.test.js
+│   ├── config.js         # Firebase web config for static hosting
+│   ├── vendor/firebase.js # bundled Firebase SDK (npm run build:firebase)
+│   └── js/               # i18n, store (saving + sync), fire (Firebase), live-core
+│                         # (scoring rules), live-client (server or Firebase), app, join
+├── firestore.rules       # Firestore security rules (paste into the console)
+├── firebase.json         # emulator settings for tests
+├── tools/firebase-entry.js
+├── test/live.test.js     # server live session
+├── test/firebase.test.js # Firebase mode against the emulators
 ├── docs/ARCHITECTURE.md
 ├── README.md             # this file
 └── LICENSE               # Proprietary — all rights reserved

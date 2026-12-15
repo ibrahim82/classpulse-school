@@ -9,11 +9,11 @@ services:
     startCommand: node server.js
     healthCheckPath: /healthz
     envVars:
-      # Optional cloud sync. Leave empty to save in each browser only.
-      - key: SUPABASE_URL
+      # Optional cloud sync: the Firebase web config as one line of JSON,
+      # e.g. {"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}
+      # Leave empty to save in each browser only.
+      - key: FIREBASE_CONFIG
         sync: false
-      - key: SUPABASE_PUBLISHABLE_KEY
-        sync: false
-      # Set to "true" after the Microsoft (Azure) provider is set up in Supabase Auth.
+      # Set to "true" after the Microsoft provider is set up in Firebase Auth.
       - key: ENABLE_MICROSOFT_LOGIN
         value: "false"
