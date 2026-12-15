@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClassPulse School — Teacher</title>
+<meta name="description" content="ClassPulse School teacher app: classes, gradebook, activities and live sessions.">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header class="top"><div class="nav">
+  <a class="logo" href="/">Class<span>Pulse</span> School</a>
+  <span class="spacer"></span>
+  <span id="syncState" class="small muted"></span>
+  <button class="ghost small" id="langBtn"></button>
+</div></header>
+<main class="wrap">
+  <div id="demoBanner" class="card hidden" style="background:#fffaf0;border-color:#f0d48a"></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div id="view"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script src="/config.js" onerror="window.CLASSPULSE_CONFIG={}"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/store.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
