@@ -156,6 +156,10 @@ check `/healthz`). Render needs access to this repository through its GitHub
 app. Free services sleep when idle, so the first visit after a quiet spell
 takes up to a minute.
 
+Scope: this is a working prototype for demonstrations and a classroom pilot,
+not the production multi-school platform. School tenancy, single sign-on and
+the full activity library are on the roadmap below.
+
 ## Repository layout
 
 ```
@@ -171,7 +175,9 @@ classpulse-school/
 │   └── js/               # i18n.js, store.js (saving + sync), app.js, join.js
 ├── supabase/schema.sql   # optional cloud sync table + security rules
 ├── test/live.test.js
-└── docs/ARCHITECTURE.md
+├── docs/ARCHITECTURE.md
+├── README.md             # this file
+└── LICENSE               # Proprietary — all rights reserved
 ```
 
 ## Roadmap
@@ -194,4 +200,6 @@ Championship (Societal category) and for real classroom use after the pilot.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Proprietary — all rights reserved. See [LICENSE](LICENSE). No permission is
+granted to use, copy, modify or distribute this software without the prior
+written permission of Ibrahem Nofal.
