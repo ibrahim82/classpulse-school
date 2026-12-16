@@ -100,8 +100,12 @@ node server.js          # or: npm start
 ```
 
 - `/` the product page (landing + guided tour)
-- `/app` the teacher app: classes, gradebook, activities, live sessions, reports
-- `/join` the student page: join a live session with a 6-digit code on any device
+- `/app` the teacher app: courses, grades, question bank, live sessions, reports.
+  Laid out like the school learning platforms teachers already use: a menu on
+  the side, course cards, and a course page with Content, Gradebook and Class
+  register tabs.
+- `/join` the student page: join a live session with a 6-digit code on any device,
+  one question at a time with lettered choices (A, B, C, D)
 
 Tests: `npm test` runs a full live session (host + three students) against the server.
 

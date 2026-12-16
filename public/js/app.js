@@ -9,6 +9,7 @@
     classId: null,
     term: null,
     editing: null, // activity draft being edited
+    course: null, // open course page: "content" | "gradebook" | "register"
     live: null, // { code, hostToken, state, es }
     serverOk: null, // false on static hosting (e.g. GitHub Pages): no live sessions
   };
@@ -60,15 +61,43 @@
   const TABS = ["classes", "grades", "activities", "live", "reports", "settings"];
   const TAB_KEYS = { classes: "tabClasses", grades: "tabGrades", activities: "tabActivities", live: "tabLive", reports: "tabReports", settings: "tabSettings" };
 
+  // Simple line icons drawn for ClassPulse (24x24, stroke only).
+  const ICON_PATHS = {
+    classes: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+    grades: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    activities: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 17h.01"/>',
+    live: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
+    reports: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    back: '<path d="M15 18l-6-6 6-6"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+    play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  };
+  const icon = (k) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICON_PATHS[k] || "") + "</svg>";
+
+  function pageHead(title, sub, actionsHtml) {
+    return '<div class="page-head"><h1>' + esc(title) + "</h1>" + (actionsHtml || "") + (sub ? "<p>" + sub + "</p>" : "") + "</div>";
+  }
+
   function renderShell() {
     const w = S.get();
     document.documentElement.lang = lang();
     document.documentElement.dir = lang() === "ar" ? "rtl" : "ltr";
     $("#langBtn").textContent = t("langBtn");
-    $("#tabs").innerHTML = TABS.map((k) => '<button data-action="tab" data-tab="' + k + '" class="' + (ui.tab === k ? "on" : "") + '">' + t(TAB_KEYS[k]) + "</button>").join("");
+    $("#tabs").innerHTML = TABS.map((k) => '<button data-action="tab" data-tab="' + k + '" class="' + (ui.tab === k ? "on" : "") + '"' + (ui.tab === k ? ' aria-current="page"' : "") + ">" + icon(k) + "<span>" + t(TAB_KEYS[k]) + "</span></button>").join("");
     const b = $("#demoBanner");
     b.classList.toggle("hidden", !w.demo);
     b.innerHTML = '<span class="chip">Demo</span> ' + esc(t("demoBanner"));
+    const user = S.cloud.user && S.cloud.user();
+    const name = (user && (user.displayName || (user.email || "").split("@")[0])) || t("teacher");
+    $("#meName").textContent = name;
+    $("#meAvatar").textContent = name.trim().charAt(0).toUpperCase() || "T";
     const st = S.cloud.state();
     const map = {
       off: ["", t("savedLocal")],
@@ -85,56 +114,116 @@
     ensureClass();
     renderShell();
     const v = $("#view");
-    const fn = { classes: viewClasses, grades: viewGrades, activities: viewActivities, live: viewLive, reports: viewReports, settings: viewSettings }[ui.tab] || viewClasses;
+    let fn = { classes: viewClasses, grades: viewGrades, activities: viewActivities, live: viewLive, reports: viewReports, settings: viewSettings }[ui.tab] || viewClasses;
+    if (ui.tab === "classes" && ui.course && S.classById(ui.classId)) fn = viewCourse;
     v.innerHTML = fn();
   }
 
-  // ---------- classes ----------
+  // A course banner made from the course colour (no pictures needed).
+  function banner(c) {
+    const col = c.color || "#6c3ce9";
+    return "background-color:" + col + ";background-image:linear-gradient(135deg,rgba(255,255,255,.18) 0 25%,transparent 25% 50%,rgba(255,255,255,.1) 50% 75%,transparent 75%),linear-gradient(120deg,rgba(0,0,0,0),rgba(0,0,0,.25));background-size:46px 46px,100% 100%";
+  }
+
+  // ---------- courses ----------
   function viewClasses() {
     const w = S.get();
+    const term = Number(ui.term);
     const cards = w.classes
       .map((c) => {
         const n = w.students.filter((s) => s.classId === c.id).length;
+        const na = w.assessments.filter((a) => a.classId === c.id && Number(a.term) === term).length;
         return (
-          '<div class="card" style="cursor:pointer" data-action="openClass" data-id="' + esc(c.id) + '"><div class="banner" style="background:' + esc(c.color || "#6c3ce9") + '"></div><h3>' +
-          esc(c.section || "") + "</h3><p>" + esc(c.name) + '</p><p class="muted small">' + n + " " + t("students") + (c.id === ui.classId ? ' · <span class="chip info">✓</span>' : "") + "</p></div>"
+          '<button class="ccard" data-action="openClass" data-id="' + esc(c.id) + '"><div class="img" style="' + esc(banner(c)) + '"><span class="code" dir="ltr">' + esc(c.section || "—") + '</span></div><div class="body"><span class="cid">' + esc(t("term") + " " + term + (c.section ? " · " + c.section : "")) + '</span><span class="name">' + esc(c.name) + '</span><span class="meta"><span>' + icon("users") + n + " " + t("students") + "</span><span>" + icon("grades") + na + " " + t("assessmentsShort") + "</span></span></div></button>"
         );
       })
       .join("");
-    let html =
-      '<div class="card"><h2>' + t("yourClasses") + '</h2><div class="row"><div><label>' + t("className") + '</label><input id="newClassName" placeholder="Grade 9 Advanced Math"></div><div><label>' + t("section") + '</label><input id="newClassSection" placeholder="9-1"></div><div class="fit"><button data-action="addClass">' + t("addClass") + "</button></div></div></div>" +
-      (w.classes.length ? '<div class="grid">' + cards + "</div>" : '<p class="muted">' + t("noClasses") + "</p>");
+    const form =
+      '<details class="card create"' + (w.classes.length ? "" : " open") + "><summary>" + icon("plus") + " " + t("createCourse") + '</summary><div class="row" style="margin-top:.4rem"><div><label>' + t("className") + '</label><input id="newClassName" placeholder="Grade 9 Advanced Math"></div><div><label>' + t("section") + '</label><input id="newClassSection" placeholder="9-1"></div><div class="fit"><button data-action="addClass">' + t("addClass") + "</button></div></div></details>";
+    return (
+      pageHead(t("coursesTitle"), esc(t("coursesSub", { n: w.classes.length, term }))) +
+      form +
+      (w.classes.length ? '<div class="grid">' + cards + "</div>" : '<p class="muted">' + t("noClasses") + "</p>")
+    );
+  }
+
+  const COURSE_TABS = ["content", "gradebook", "register"];
+
+  function viewCourse() {
+    const w = S.get();
     const c = S.classById(ui.classId);
-    if (c) {
-      const list = S.studentsOf(c.id);
-      html +=
-        '<div class="card" style="margin-top:1rem"><div class="row"><h2 style="flex:1">' + t("studentsTitle") + " · " + esc(classLabel(c)) + '</h2><div class="fit"><button class="danger small" data-action="delClass">' + t("deleteClass") + "</button></div></div>" +
-        '<div class="row"><div><label>' + t("studentId") + '</label><input id="newSid"></div><div><label>' + t("studentName") + '</label><input id="newSname"></div><div class="fit"><button data-action="addStudent">' + t("addStudent") + "</button></div></div>" +
-        (list.length
-          ? '<ul class="list" style="margin-top:.8rem">' + list.map((s) => '<li><span class="muted small" style="min-width:6rem">' + esc(s.sid) + '</span><span class="grow">' + esc(s.name) + '</span><button class="ghost small" data-action="delStudent" data-id="' + esc(s.id) + '">' + t("remove") + "</button></li>").join("") + "</ul>"
-          : '<p class="muted" style="margin-top:.6rem">' + t("noStudents") + "</p>") +
-        "<details style=\"margin-top:1rem\"><summary style=\"cursor:pointer;font-weight:600\">" + t("pasteRoster") + '</summary><p class="muted small">' + t("pasteHelp") + '</p><textarea id="roster" rows="6" placeholder="7840101, Ahmed S.\n7840102, Omar K."></textarea><p style="margin-top:.5rem"><button data-action="importRoster">' + t("importRoster") + "</button></p></details>" +
-        '<p class="muted small" style="margin-top:.8rem">' + t("privacy") + "</p></div>";
-    }
-    return html;
+    const ct = COURSE_TABS.includes(ui.course) ? ui.course : "content";
+    const n = S.studentsOf(c.id).length;
+    const head =
+      '<div class="course-head" style="' + esc(banner(c)) + '"><button class="back small" data-action="backToCourses" title="' + esc(t("allCourses")) + '">' + icon("back") + "<span>" + t("allCourses") + '</span></button><div><div class="cid" dir="auto">' + esc((c.section ? c.section + " · " : "") + t("term") + " " + ui.term) + "</div><h1>" + esc(c.name) + "</h1></div></div>" +
+      '<nav class="course-tabs">' + COURSE_TABS.map((k) => '<button data-action="courseTab" data-ct="' + k + '" class="' + (ct === k ? "on" : "") + '">' + t("ct_" + k) + "</button>").join("") + "</nav>";
+    if (ct === "gradebook") return head + viewGrades(true);
+    if (ct === "register") return head + viewRegister(c);
+    const as = S.assessmentsOf(c.id, ui.term);
+    const pass = Number(w.settings.passMark) || 60;
+    const details =
+      '<aside class="details"><h2>' + t("detailsActions") + "</h2>" +
+      '<button class="it" data-action="courseTab" data-ct="register">' + icon("users") + "<div><b>" + t("ct_register") + "</b><span>" + n + " " + t("students") + "</span></div></button>" +
+      '<div class="it">' + icon("calendar") + '<div style="flex:1"><b>' + t("term") + '</b><select data-change="pickTerm" aria-label="' + esc(t("term")) + '">' + [1, 2, 3].map((x) => '<option value="' + x + '"' + (x === Number(ui.term) ? " selected" : "") + ">" + t("term") + " " + x + "</option>").join("") + "</select></div></div>" +
+      '<button class="it" data-action="tab" data-tab="live">' + icon("live") + "<div><b>" + t("startLiveSession") + "</b><span>" + t("startLiveHint") + "</span></div></button>" +
+      '<button class="it" data-action="courseTab" data-ct="gradebook">' + icon("grades") + "<div><b>" + t("ct_gradebook") + "</b><span>" + as.length + " " + t("assessmentsShort") + "</span></div></button>" +
+      '<button class="it" data-action="exportCsv">' + icon("download") + "<div><b>" + t("exportShort") + "</b><span>" + t("exportShortHint") + "</span></div></button>" +
+      '<div class="sep"></div><button class="it danger" data-action="delClass">' + icon("trash") + "<div><b>" + t("deleteClass") + "</b></div></button></aside>";
+    const acts = w.activities.length
+      ? w.activities
+          .map(
+            (a) =>
+              '<div class="item"><span class="ico">' + icon("activities") + '</span><div class="txt"><b data-action="editActivity" data-id="' + esc(a.id) + '">' + esc(a.title) + "</b><span>" + t("phase_" + (a.phase || "check")) + " · " + a.questions.length + " " + t("questions") + '</span></div><div class="acts"><button class="small" data-action="launchActivity" data-id="' + esc(a.id) + '">' + icon("play") + t("launch") + '</button><button class="ghost small" data-action="editActivity" data-id="' + esc(a.id) + '">' + t("edit") + "</button></div></div>"
+          )
+          .join("")
+      : '<p class="empty">' + t("noActivities") + "</p>";
+    const assess = as.length
+      ? as
+          .map((a) => {
+            const vals = S.studentsOf(c.id).map((s) => S.mark(a.id, s.id)).filter((m) => m !== undefined && m !== "");
+            const avg = vals.length ? (vals.reduce((x, y) => x + Number(y), 0) / vals.length / (Number(a.max) || 100)) * 100 : null;
+            const chip = avg === null ? '<span class="chip">' + t("noMarks") + "</span>" : '<span class="chip ' + (avg < pass ? "bad" : "ok") + '">' + t("classAvg") + " " + avg.toFixed(0) + "%</span>";
+            return '<div class="item"><span class="ico amber">' + icon("doc") + '</span><div class="txt"><b data-action="courseTab" data-ct="gradebook">' + esc(a.name) + "</b><span>" + t("cat_" + a.category) + " · " + t("maxMark") + " " + esc(a.max) + " · " + vals.length + "/" + n + " " + t("marked") + '</span></div><div class="acts">' + chip + "</div></div>";
+          })
+          .join("")
+      : '<p class="empty">' + t("noAssessments") + "</p>";
+    const outline =
+      '<section class="outline"><div class="outline-head"><h2>' + t("courseContent") + '</h2><button class="small" data-action="newActivity">' + icon("plus") + t("newActivity") + "</button></div>" +
+      '<div class="folder">' + icon("folder") + t("folderActivities") + "</div>" + acts +
+      '<div class="folder">' + icon("folder") + esc(t("folderAssessments", { n: ui.term })) + "</div>" + assess + "</section>";
+    return head + '<div class="course-layout">' + details + outline + "</div>";
+  }
+
+  function viewRegister(c) {
+    const list = S.studentsOf(c.id);
+    return (
+      '<div class="card"><h2>' + t("ct_register") + " · " + list.length + " " + t("students") + "</h2>" +
+      '<div class="row"><div><label>' + t("studentId") + '</label><input id="newSid"></div><div><label>' + t("studentName") + '</label><input id="newSname"></div><div class="fit"><button data-action="addStudent">' + t("addStudent") + "</button></div></div>" +
+      (list.length
+        ? '<ul class="list" style="margin-top:.8rem">' + list.map((s) => '<li><span class="avatar sm">' + esc((s.name || "?").trim().charAt(0)) + '</span><span class="muted small" style="min-width:6rem" dir="ltr">' + esc(s.sid) + '</span><span class="grow">' + esc(s.name) + '</span><button class="ghost small" data-action="delStudent" data-id="' + esc(s.id) + '">' + t("remove") + "</button></li>").join("") + "</ul>"
+        : '<p class="muted" style="margin-top:.6rem">' + t("noStudents") + "</p>") +
+      '<details style="margin-top:1rem"><summary>' + t("pasteRoster") + '</summary><p class="muted small">' + t("pasteHelp") + '</p><textarea id="roster" rows="6" placeholder="7840101, Ahmed S.\n7840102, Omar K."></textarea><p style="margin-top:.5rem"><button data-action="importRoster">' + t("importRoster") + "</button></p></details>" +
+      '<p class="muted small" style="margin-top:.8rem">' + t("privacy") + "</p></div>"
+    );
   }
 
   // ---------- gradebook ----------
-  function viewGrades() {
+  function viewGrades(inCourse) {
     const w = S.get();
     const c = S.classById(ui.classId);
-    if (!c) return '<div class="card">' + t("pickClass") + "</div>";
+    const top = inCourse ? "" : pageHead(t("gradesTitle"), esc(t("gradesSub")));
+    if (!c) return top + '<div class="card">' + t("pickClass") + "</div>";
     const pass = Number(w.settings.passMark) || 60;
     const list = S.studentsOf(c.id).sort((a, b) => String(a.sid).localeCompare(String(b.sid), undefined, { numeric: true }));
     const as = S.assessmentsOf(c.id, ui.term);
     const cats = ["ca", "quiz", "project", "ssa", "eot", "other"];
     let html =
-      '<div class="card"><h2>' + t("gradebook") + '</h2><div class="row"><div><label>' + t("class") + "</label>" + classSelect() + "</div><div><label>" + t("term") + '</label><select data-change="pickTerm">' +
+      top + '<div class="card"><div class="row">' + (inCourse ? "" : "<div><label>" + t("class") + "</label>" + classSelect() + "</div>") + '<div style="flex:0 1 220px"><label>' + t("term") + '</label><select data-change="pickTerm">' +
       [1, 2, 3].map((n) => '<option value="' + n + '"' + (n === Number(ui.term) ? " selected" : "") + ">" + t("term") + " " + n + "</option>").join("") +
       "</select></div></div>" +
-      '<div class="row" style="margin-top:.6rem"><div><label>' + t("assessmentName") + '</label><input id="newAName" placeholder="Quiz 3 (SBQ)"></div><div><label>' + t("category") + '</label><select id="newACat">' +
+      '<details style="margin-top:.8rem"><summary>' + icon("plus") + " " + t("addAssessment") + '</summary><div class="row" style="margin-top:.2rem"><div><label>' + t("assessmentName") + '</label><input id="newAName" placeholder="Quiz 3 (SBQ)"></div><div><label>' + t("category") + '</label><select id="newACat">' +
       cats.map((k) => '<option value="' + k + '">' + t("cat_" + k) + "</option>").join("") +
-      '</select></div><div style="flex:0 1 110px"><label>' + t("maxMark") + '</label><input id="newAMax" type="number" min="1" value="100"></div><div class="fit"><button data-action="addAssessment">' + t("addAssessment") + "</button></div></div></div>";
+      '</select></div><div style="flex:0 1 110px"><label>' + t("maxMark") + '</label><input id="newAMax" type="number" min="1" value="100"></div><div class="fit"><button data-action="addAssessment">' + t("addAssessment") + "</button></div></div></details></div>";
     if (!as.length) return html + '<p class="muted">' + t("noAssessments") + "</p>";
     const head =
       "<tr><th>" + t("studentId") + "</th><th>" + t("studentName") + "</th>" +
@@ -190,15 +279,16 @@
   function viewActivities() {
     if (ui.editing) return viewEditor();
     const w = S.get();
-    const cards = w.activities
+    const items = w.activities
       .map(
         (a) =>
-          '<div class="card"><span class="chip info">' + t("phase_" + (a.phase || "check")) + "</span><h3 style=\"margin-top:.4rem\">" + esc(a.title) + '</h3><p class="muted small">' + a.questions.length + " " + t("questions") + '</p><div class="row" style="margin-top:.6rem"><div class="fit"><button class="small" data-action="launchActivity" data-id="' + esc(a.id) + '">' + t("launch") + '</button></div><div class="fit"><button class="ghost small" data-action="editActivity" data-id="' + esc(a.id) + '">' + t("edit") + '</button></div><div class="fit"><button class="ghost small" data-action="dupActivity" data-id="' + esc(a.id) + '">' + t("duplicate") + '</button></div><div class="fit"><button class="danger small" data-action="delActivity" data-id="' + esc(a.id) + '">' + t("del") + "</button></div></div></div>"
+          '<div class="item"><span class="ico">' + icon("activities") + '</span><div class="txt"><b data-action="editActivity" data-id="' + esc(a.id) + '">' + esc(a.title) + "</b><span>" + t("phase_" + (a.phase || "check")) + " · " + a.questions.length + " " + t("questions") + '</span></div><div class="acts"><button class="small" data-action="launchActivity" data-id="' + esc(a.id) + '">' + icon("play") + t("launch") + '</button><button class="ghost small" data-action="editActivity" data-id="' + esc(a.id) + '">' + t("edit") + '</button><button class="ghost small" data-action="dupActivity" data-id="' + esc(a.id) + '">' + t("duplicate") + '</button><button class="danger small" data-action="delActivity" data-id="' + esc(a.id) + '">' + t("del") + "</button></div></div>"
       )
       .join("");
     return (
-      '<div class="row" style="margin-bottom:1rem"><h2 style="flex:1">' + t("activities") + '</h2><div class="fit"><button data-action="newActivity">' + t("newActivity") + "</button></div></div>" +
-      (w.activities.length ? '<div class="grid">' + cards + "</div>" : '<p class="muted">' + t("noActivities") + "</p>")
+      pageHead(t("bankTitle"), esc(t("bankSub")), '<button data-action="newActivity">' + icon("plus") + t("newActivity") + "</button>") +
+      '<section class="outline"><div class="folder">' + icon("folder") + t("folderActivities") + " · " + w.activities.length + "</div>" +
+      (w.activities.length ? items : '<p class="empty">' + t("noActivities") + "</p>") + "</section>"
     );
   }
 
@@ -233,6 +323,7 @@
       })
       .join("");
     return (
+      pageHead(a.id ? t("editActivity") : t("newActivity"), esc(t("editorSub"))) +
       '<div class="card"><div class="row"><div style="flex:3 1 260px"><label>' + t("title") + '</label><input value="' + esc(a.title) + '" data-input="atitle"></div><div><label>' + t("phase") + '</label><select data-change="aphase">' +
       PHASES.map((p) => '<option value="' + p + '"' + (a.phase === p ? " selected" : "") + ">" + t("phase_" + p) + "</option>").join("") +
       "</select></div></div>" + qs +
@@ -357,11 +448,12 @@
 
   function viewLive() {
     const w = S.get();
-    if (!ui.live && !liveAvailable()) return '<div class="card"><h2>' + t("liveTitle") + '</h2><p class="muted">' + t("liveOffline") + "</p></div>";
+    const top = pageHead(t("liveTitle"), esc(t("liveSub")));
+    if (!ui.live && !liveAvailable()) return top + '<div class="card"><p class="muted">' + t("liveOffline") + "</p></div>";
     if (!ui.live) {
-      if (!w.activities.length) return '<div class="card">' + t("noActivities") + "</div>";
+      if (!w.activities.length) return top + '<div class="card">' + t("noActivities") + "</div>";
       return (
-        '<div class="card"><h2>' + t("liveTitle") + '</h2><div class="row"><div><label>' + t("chooseActivity") + '</label><select id="liveActivity">' +
+        top + '<div class="card"><h2>' + t("chooseActivity") + '</h2><div class="row"><div><label>' + t("chooseActivity") + '</label><select id="liveActivity">' +
         w.activities.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.title) + " (" + a.questions.length + ")</option>").join("") +
         '</select></div><div class="fit"><button data-action="startLive">' + t("start") + "</button></div></div></div>"
       );
@@ -369,7 +461,7 @@
     const st = ui.live.state;
     if (!st) return '<div class="card">…</div>';
     const players = st.players || [];
-    let html = "";
+    let html = pageHead(st.title || t("liveTitle"), "");
     if (st.status !== "ended") {
       html +=
         '<div class="card"><p class="center muted">' + t("joinAt") + ' <b dir="ltr">' + esc(joinUrl()) + "</b> " + t("andEnter") + '</p><div class="join" dir="ltr">' + esc(st.code.slice(0, 3) + " " + st.code.slice(3)) + '</div><p class="center" style="margin-top:.5rem"><b>' + players.length + "</b> " + t("joined") + (players.length ? ": " + players.map((p) => esc(p.name)).join(", ") : "") + "</p></div>";
@@ -458,8 +550,9 @@
   // ---------- reports ----------
   function viewReports() {
     const w = S.get();
-    if (!w.reports.length) return '<div class="card"><h2>' + t("reports") + '</h2><p class="muted">' + t("noReports") + "</p></div>";
-    return '<h2 style="margin-bottom:.6rem">' + t("reports") + "</h2>" + w.reports.map((r) => reportHtml(r, false)).join("");
+    const top = pageHead(t("tabReports"), esc(t("reports")));
+    if (!w.reports.length) return top + '<div class="card"><p class="muted">' + t("noReports") + "</p></div>";
+    return top + w.reports.map((r) => reportHtml(r, false)).join("");
   }
 
   // ---------- settings ----------
@@ -475,7 +568,8 @@
         (S.cloud.microsoftEnabled() ? ' <button data-action="msLogin">' + t("msLogin") + "</button>" : "") + "</p>" +
         '<div class="row" style="margin-top:.5rem"><div><input id="loginEmail" type="email" placeholder="' + esc(t("emailPh")) + '"></div><div class="fit"><button class="ghost" data-action="emailLogin">' + t("sendLink") + "</button></div></div>";
     return (
-      '<div class="card"><h2>' + t("settings") + '</h2><div class="row"><div><label>' + t("language") + '</label><select data-change="lang"><option value="en"' + (lang() === "en" ? " selected" : "") + '>English</option><option value="ar"' + (lang() === "ar" ? " selected" : "") + '>العربية</option></select></div><div><label>' + t("currentTerm") + '</label><select data-change="curTerm">' +
+      pageHead(t("settings"), "") +
+      '<div class="card"><h2>' + t("general") + '</h2><div class="row"><div><label>' + t("language") + '</label><select data-change="lang"><option value="en"' + (lang() === "en" ? " selected" : "") + '>English</option><option value="ar"' + (lang() === "ar" ? " selected" : "") + '>العربية</option></select></div><div><label>' + t("currentTerm") + '</label><select data-change="curTerm">' +
       [1, 2, 3].map((n) => '<option value="' + n + '"' + (n === Number(w.settings.currentTerm) ? " selected" : "") + ">" + t("term") + " " + n + "</option>").join("") +
       '</select></div><div><label>' + t("passMark") + '</label><input type="number" min="0" max="100" value="' + esc(w.settings.passMark) + '" data-change="passMark"></div></div></div>' +
       '<div class="card"><h2>' + t("account") + "</h2>" + account + "</div>" +
@@ -484,15 +578,31 @@
     );
   }
 
+  function goBank() {
+    ui.tab = "activities";
+    ui.course = null;
+    sessionStorage.setItem("cp.tab", ui.tab);
+  }
+
   // ---------- events ----------
   const actions = {
     tab(el) {
       ui.tab = el.dataset.tab;
+      ui.course = null;
       sessionStorage.setItem("cp.tab", ui.tab);
       render();
     },
     openClass(el) {
       ui.classId = el.dataset.id;
+      ui.course = "content";
+      render();
+    },
+    backToCourses() {
+      ui.course = null;
+      render();
+    },
+    courseTab(el) {
+      ui.course = el.dataset.ct;
       render();
     },
     addClass() {
@@ -501,8 +611,9 @@
       if (!name && !section) return;
       const colors = ["#6c3ce9", "#00a6a6", "#e21b3c", "#d89e00", "#26890c", "#1368ce"];
       const id = S.uid();
-      S.update((w) => w.classes.push({ id, name: name || section, section, color: colors[w.classes.length % colors.length] }));
       ui.classId = id;
+      ui.course = "register";
+      S.update((w) => w.classes.push({ id, name: name || section, section, color: colors[w.classes.length % colors.length] }));
     },
     delClass() {
       if (!confirm(t("confirmDeleteClass"))) return;
@@ -514,6 +625,7 @@
         w.students = w.students.filter((s) => s.classId !== id);
         w.classes = w.classes.filter((c) => c.id !== id);
       });
+      ui.course = null;
     },
     addStudent() {
       const sid = $("#newSid").value.trim();
@@ -571,12 +683,14 @@
       download(name, S.marksCsv(ui.classId, ui.term), "text/csv;charset=utf-8");
     },
     newActivity() {
+      goBank();
       ui.editing = { id: null, title: "", phase: "check", questions: [blankQuestion("mcq")] };
       render();
     },
     editActivity(el) {
       const a = S.get().activities.find((x) => x.id === el.dataset.id);
       if (!a) return;
+      goBank();
       ui.editing = JSON.parse(JSON.stringify(a));
       render();
     },

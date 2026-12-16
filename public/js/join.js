@@ -10,6 +10,7 @@
   let st = null;
   let stop = null;
   let sending = false;
+  let picked = null; // { index, value } of the answer this device sent
 
   function toast(m) {
     const el = $("#toast");
@@ -23,48 +24,71 @@
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     $("#langBtn").textContent = t("langBtn");
-    $("#score").textContent = st ? t("yourScore") + ": " + st.score : "";
+    const sc = $("#score");
+    sc.textContent = st ? t("yourScore") + ": " + st.score : "";
+    sc.classList.toggle("hidden", !st);
   }
+
+  const LETTERS = "ABCDEF";
+  const panel = (inner) => '<section class="qpanel">' + inner + "</section>";
 
   function render() {
     shell();
     const v = $("#view");
     if (!me) {
-      v.innerHTML =
-        '<div class="card" style="margin-top:1.5rem"><h2>' + t("joinTitle") + "</h2><label>" + t("code") + '</label><input id="code" inputmode="numeric" autocomplete="off" maxlength="7" dir="ltr" style="font-size:1.6rem;letter-spacing:.2em;text-align:center" value="' + esc(params.get("code") || "") + '"><label>' + t("yourName") + '</label><input id="name" maxlength="40" autocomplete="off" value="' + esc(localStorage.getItem("cp.join.name") || "") + '"><p style="margin-top:1rem"><button id="joinBtn" style="width:100%;padding:.9rem;font-size:1.1rem">' + t("joinBtn") + "</button></p></div>";
+      v.innerHTML = panel(
+        '<div class="qtop"><span>' + t("joinTitle") + '</span></div><div class="qbody"><label for="code">' + t("code") + '</label><input id="code" class="codein" inputmode="numeric" autocomplete="off" maxlength="7" dir="ltr" value="' + esc(params.get("code") || "") + '"><label for="name">' + t("yourName") + '</label><input id="name" maxlength="40" autocomplete="off" value="' + esc(localStorage.getItem("cp.join.name") || "") + '"><button id="joinBtn" class="wide">' + t("joinBtn") + "</button></div>"
+      );
       $("#joinBtn").onclick = join;
       return;
     }
     if (!st) {
-      v.innerHTML = '<div class="card center" style="margin-top:1.5rem">…</div>';
+      v.innerHTML = panel('<div class="qbody center muted">…</div>');
       return;
     }
+    const top = (left) => '<div class="qtop"><span>' + left + '</span><span dir="auto">' + esc(st.name || "") + "</span></div>";
     if (st.status === "ended") {
-      v.innerHTML = '<div class="card center" style="margin-top:1.5rem"><p class="big">' + t("ended") + "</p><p style=\"margin-top:.6rem\">" + t("yourScore") + ": <b>" + st.score + "</b></p>" + (st.rank ? "<p>" + t("rank", { r: st.rank, n: st.players }) + "</p>" : "") + "</div>";
+      v.innerHTML = panel(top(esc(st.title || "")) + '<div class="qbody center"><p class="big">' + t("ended") + '</p><p style="margin-top:.6rem">' + t("yourScore") + ": <b>" + st.score + "</b></p>" + (st.rank ? "<p>" + t("rank", { r: st.rank, n: st.players }) + "</p>" : "") + "</div>");
       return;
     }
     if (st.status === "lobby" || !st.question) {
-      v.innerHTML = '<div class="card center" style="margin-top:1.5rem"><p class="big">' + t("youreIn") + '</p><p class="muted" style="margin-top:.4rem">' + esc(st.name) + " · " + esc(st.title) + "</p></div>";
+      v.innerHTML = panel(top(esc(st.title || "")) + '<div class="qbody center"><p class="big">' + t("youreIn") + '</p><p class="muted" style="margin-top:.4rem">' + t("waitStart") + "</p></div>");
       return;
     }
     const q = st.question;
-    let body = '<p class="muted small">' + t("questionOf", { i: q.index + 1, n: q.total }) + '</p><h2 style="font-size:1.35rem">' + esc(q.text) + "</h2>";
+    if (!picked || picked.index !== q.index) picked = st.answered ? picked : null;
+    const pct = Math.round(((q.index + 1) / Math.max(1, q.total)) * 100);
+    let body = "<h2>" + esc(q.text) + "</h2>";
+    if (q.type === "mcq") {
+      const locked = st.answered || st.revealed;
+      body +=
+        '<div class="opts">' +
+        q.options
+          .map((o, i) => {
+            const mine = picked && picked.index === q.index && picked.value === i;
+            return '<button data-i="' + i + '"' + (locked ? " disabled" : "") + ' class="' + (mine ? "picked" : "") + '"><span class="let">' + LETTERS[i] + "</span><span>" + esc(o) + "</span></button>";
+          })
+          .join("") +
+        "</div>";
+    } else if (!st.answered && !st.revealed) {
+      body += '<div class="row" style="margin-top:1rem"><div><input id="num" inputmode="decimal" dir="ltr" placeholder="' + esc(t("typeAnswer")) + '" style="font-size:1.3rem"></div><div class="fit"><button id="sendNum">' + t("send") + "</button></div></div>";
+    } else if (picked && picked.index === q.index) {
+      body += '<p class="muted" style="margin-top:1rem">' + t("yourAnswer") + ': <b dir="ltr">' + esc(picked.value) + "</b></p>";
+    }
     if (st.revealed) {
       body += st.answered
-        ? '<p class="big center" style="margin:1.2rem 0;color:' + (st.correct ? "var(--ok)" : "var(--hot)") + '">' + (st.correct ? t("rightAns") : t("wrongAns")) + "</p>"
-        : '<p class="center muted" style="margin:1.2rem 0">' + t("tooLate") + "</p>";
-      if (st.rank) body += '<p class="center">' + t("rank", { r: st.rank, n: st.players }) + "</p>";
+        ? '<div class="result ' + (st.correct ? "ok" : "bad") + '"><span class="big">' + (st.correct ? t("rightAns") : t("wrongAns")) + "</span></div>"
+        : '<div class="result wait">' + t("tooLate") + "</div>";
+      if (st.rank) body += '<p class="center muted">' + t("rank", { r: st.rank, n: st.players }) + "</p>";
     } else if (st.answered) {
-      body += '<p class="center muted" style="margin:1.2rem 0">' + t("waitNext") + "</p>";
-    } else if (q.type === "mcq") {
-      body += '<div class="opts">' + q.options.map((o, i) => '<button data-i="' + i + '">' + esc(o) + "</button>").join("") + "</div>";
-    } else {
-      body += '<div class="row" style="margin-top:1rem"><div><input id="num" inputmode="decimal" dir="ltr" placeholder="' + esc(t("typeAnswer")) + '" style="font-size:1.3rem"></div><div class="fit"><button id="sendNum">' + t("send") + "</button></div></div>";
+      body += '<div class="result wait">' + t("waitNext") + "</div>";
     }
-    v.innerHTML = '<div class="card" style="margin-top:1rem">' + body + "</div>";
-    v.querySelectorAll(".opts button").forEach((b) =>
+    v.innerHTML = panel(top(t("questionOf", { i: q.index + 1, n: q.total })) + '<div class="progress"><i style="width:' + pct + '%"></i></div><div class="qbody">' + body + "</div>");
+    v.querySelectorAll(".opts button:not([disabled])").forEach((b) =>
       b.addEventListener("click", () => {
+        v.querySelectorAll(".opts button").forEach((x) => x.classList.remove("picked"));
         b.classList.add("picked");
+        picked = { index: q.index, value: Number(b.dataset.i) };
         answer(Number(b.dataset.i));
       })
     );
@@ -72,7 +96,9 @@
     if (sn) {
       sn.onclick = () => {
         const val = $("#num").value.trim();
-        if (val) answer(val);
+        if (!val) return;
+        picked = { index: q.index, value: val };
+        answer(val);
       };
       $("#num").addEventListener("keydown", (e) => {
         if (e.key === "Enter") sn.click();

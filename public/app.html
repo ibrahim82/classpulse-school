@@ -8,17 +8,18 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="top"><div class="nav">
-  <a class="logo" href="./">Class<span>Pulse</span> School</a>
-  <span class="spacer"></span>
-  <span id="syncState" class="small muted"></span>
-  <button class="ghost small" id="langBtn"></button>
-</div></header>
-<main class="wrap">
-  <div id="demoBanner" class="card hidden" style="background:#fffaf0;border-color:#f0d48a"></div>
-  <nav class="tabs" id="tabs"></nav>
-  <div id="view"></div>
-</main>
+<div class="shell">
+  <aside class="side" aria-label="Main">
+    <a class="side-logo" href="./">Class<span>Pulse</span></a>
+    <div class="me"><span class="avatar" id="meAvatar">T</span><div><b id="meName"></b><span class="small" id="syncState"></span></div></div>
+    <nav class="side-nav" id="tabs"></nav>
+    <div class="side-foot"><button class="side-lang" id="langBtn"></button></div>
+  </aside>
+  <main class="main">
+    <div id="demoBanner" class="notice hidden"></div>
+    <div id="view"></div>
+  </main>
+</div>
 <div class="toast" id="toast"></div>
 <script src="config.js" onerror="window.CLASSPULSE_CONFIG={}"></script>
 <script src="js/i18n.js"></script>
