@@ -5,7 +5,7 @@
   const $ = (sel, el) => (el || document).querySelector(sel);
   const esc = window.cpEsc;
   const ui = {
-    tab: sessionStorage.getItem("cp.tab") || "classes",
+    tab: sessionStorage.getItem("cp.tab") || "home",
     classId: null,
     term: null,
     editing: null, // activity draft being edited
@@ -58,11 +58,14 @@
   }
 
   // ---------- shell ----------
-  const TABS = ["classes", "grades", "activities", "live", "reports", "settings"];
-  const TAB_KEYS = { classes: "tabClasses", grades: "tabGrades", activities: "tabActivities", live: "tabLive", reports: "tabReports", settings: "tabSettings" };
+  const TABS = ["home", "classes", "grades", "activities", "live", "reports", "settings"];
+  const TAB_KEYS = { home: "tabHome", classes: "tabClasses", grades: "tabGrades", activities: "tabActivities", live: "tabLive", reports: "tabReports", settings: "tabSettings" };
 
   // Simple line icons drawn for ClassPulse (24x24, stroke only).
   const ICON_PATHS = {
+    home: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="4" rx="1.5"/><rect x="13.5" y="10.5" width="7" height="10" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     classes: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
     grades: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     activities: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 17h.01"/>',
@@ -114,7 +117,7 @@
     ensureClass();
     renderShell();
     const v = $("#view");
-    let fn = { classes: viewClasses, grades: viewGrades, activities: viewActivities, live: viewLive, reports: viewReports, settings: viewSettings }[ui.tab] || viewClasses;
+    let fn = { home: viewHome, classes: viewClasses, grades: viewGrades, activities: viewActivities, live: viewLive, reports: viewReports, settings: viewSettings }[ui.tab] || viewClasses;
     if (ui.tab === "classes" && ui.course && S.classById(ui.classId)) fn = viewCourse;
     v.innerHTML = fn();
   }
@@ -123,6 +126,152 @@
   function banner(c) {
     const col = c.color || "#6c3ce9";
     return "background-color:" + col + ";background-image:linear-gradient(135deg,rgba(255,255,255,.18) 0 25%,transparent 25% 50%,rgba(255,255,255,.1) 50% 75%,transparent 75%),linear-gradient(120deg,rgba(0,0,0,0),rgba(0,0,0,.25));background-size:46px 46px,100% 100%";
+  }
+
+  // ---------- dashboard ----------
+  const secOf = (id) => {
+    const c = S.classById(id);
+    return c ? c.section || c.name : "";
+  };
+  const classChip = (id) => {
+    const c = S.classById(id);
+    return c ? '<span class="cchip" style="--cc:' + esc(c.color || "#6c3ce9") + '" dir="ltr">' + esc(c.section || c.name) + "</span>" : "";
+  };
+  const dayName = (d) => t("day" + d);
+  const periodSpan = (a, b) => (a === b ? t("periodN", { n: a }) : t("periodsNM", { n: a, m: b }));
+
+  function reasonText(r) {
+    if (r.kind === "liveLow") return t("rLiveLow", { v: r.value });
+    if (r.kind === "missed") return t("rMissed", { n: r.n });
+    if (r.kind === "misconception") return t("rMis", { n: r.n, label: r.label });
+    if (r.kind === "drop") return t("rDrop", { name: r.name, to: r.to, from: r.from });
+    if (r.kind === "belowPass") return t("rBelow", { v: r.value });
+    return "";
+  }
+
+  function spark(points) {
+    if (points.length < 2) return "";
+    const W = 120;
+    const H = 34;
+    const vs = points.map((p) => p.v);
+    const lo = Math.min(50, ...vs);
+    const hi = Math.max(100, ...vs);
+    const xy = vs.map((v, i) => [4 + (i * (W - 8)) / (vs.length - 1), H - 4 - ((v - lo) / (hi - lo)) * (H - 8)]);
+    const last = xy[xy.length - 1];
+    return '<svg class="spark" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + xy.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ") + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3"/></svg>';
+  }
+
+  function viewHome() {
+    const w = S.get();
+    const I = window.CPInsights;
+    const nowD = new Date();
+    const help = I.studentsNeedingHelp(w, nowD, { term: ui.term });
+    const trends = I.classTrends(w, nowD, { term: ui.term });
+    const tt = I.timetableImpact(w, nowD);
+    const flagged = trends.filter((r) => r.status === "quiet" || r.status === "behind");
+    const periodFinding = tt.findings.find((f) => f.kind === "period");
+    const weekFrom = new Date(nowD.getTime() - 6 * 864e5);
+    const fmt = (d) => d.toLocaleDateString(lang() === "ar" ? "ar-AE" : "en-GB", { day: "numeric", month: "short" });
+
+    if (!w.classes.length) return pageHead(t("dashTitle"), "") + '<div class="card"><p class="muted">' + t("noClasses") + "</p></div>";
+
+    const tiles =
+      '<div class="tiles">' +
+      '<button class="tile" data-action="jump" data-target="q-help"><span class="ico">' + icon("users") + '</span><span class="num">' + help.length + "</span><span>" + t("tileHelp") + "</span></button>" +
+      '<button class="tile ' + (flagged.length ? "warn" : "") + '" data-action="jump" data-target="q-class"><span class="ico">' + icon("alert") + '</span><span class="num">' + (flagged.length ? flagged.map((r) => "<bdi>" + esc(secOf(r.classId)) + "</bdi>").join(", ") : "—") + "</span><span>" + (flagged.length ? t("tileClass") : t("tileClassNone")) + "</span></button>" +
+      '<button class="tile ' + (periodFinding ? "warn" : "") + '" data-action="jump" data-target="q-time"><span class="ico">' + icon("clock") + '</span><span class="num">' + (periodFinding ? esc(periodSpan(periodFinding.from, periodFinding.to)) : "—") + "</span><span>" + (periodFinding ? t("tileTime") : t("tileTimeNone")) + "</span></button>" +
+      "</div>";
+
+    // 1. students
+    const SHOW = 6;
+    const row = (h) =>
+      '<div class="item"><span class="avatar sm">' + esc((h.student.name || "?").charAt(0)) + '</span><div class="txt"><b><bdi>' + esc(h.student.name) + "</bdi> " + classChip(h.classId) + '</b><div class="reasons">' + h.reasons.map((r) => '<span class="chip ' + (r.kind === "misconception" ? "info" : r.kind === "missed" ? "" : "bad") + '">' + esc(reasonText(r)) + "</span>").join("") + '</div><span class="next">' + esc(t("next_" + h.next, { label: h.misconception || "" })) + '</span></div><div class="acts"><button class="ghost small" data-action="openCourseTab" data-id="' + esc(h.classId) + '" data-ct="gradebook">' + t("ct_gradebook") + "</button></div></div>";
+    const helpHtml =
+      '<section class="outline qcard" id="q-help"><div class="outline-head"><h2>' + t("qHelp") + '</h2><span class="muted small">' + esc(fmt(weekFrom) + " – " + fmt(nowD)) + "</span></div>" +
+      '<p class="qnote">' + t("qHelpNote") + "</p>" +
+      (help.length ? help.slice(0, SHOW).map(row).join("") + (help.length > SHOW ? '<details class="more"><summary>' + t("showMore", { n: help.length - SHOW }) + "</summary>" + help.slice(SHOW).map(row).join("") + "</details>" : "") : '<p class="empty">' + t("qHelpNone") + "</p>") +
+      "</section>";
+
+    // 2. classes
+    const statusChip = (r) => '<span class="chip ' + { quiet: "bad", behind: "bad", steady: "", improving: "ok" }[r.status] + '">' + t("st_" + r.status) + "</span>";
+    const num = (v, suffix) => (v === null || v === undefined ? "–" : (v > 0 ? "+" : "") + Math.round(v) + (suffix || ""));
+    const classRows = trends
+      .map(
+        (r) =>
+          '<div class="item crow' + (r.status === "quiet" || r.status === "behind" ? " flag" : "") + '">' + classChip(r.classId) +
+          '<div class="txt"><b>' + esc(S.classById(r.classId).name) + " " + statusChip(r) + "</b><span>" + esc(t("classLine", { avg: r.avg === null ? "–" : Math.round(r.avg), below: r.below, n: r.students })) + "</span></div>" +
+          '<div class="kpis"><div><small>' + t("kTrend") + "</small><b><bdi dir=\"ltr\">" + num(r.trend) + '</bdi></b></div><div><small>' + t("kGap") + "</small><b><bdi dir=\"ltr\">" + num(r.gapNow) + '</bdi></b></div><div><small>' + t("kLive") + '</small><b><bdi dir="ltr">' + (r.liveBefore === null || r.liveNow === null ? "–" : Math.round(r.liveBefore) + "% → " + Math.round(r.liveNow) + "%") + "</bdi></b></div></div>" +
+          spark(r.points) + "</div>"
+      )
+      .join("");
+    const story = flagged
+      .map((r) => {
+        const parts = r.signals.map((sg) => (sg.kind === "trend" ? t("sigTrend", { v: -sg.value }) : sg.kind === "gap" ? t("sigGap", { v: -sg.value }) : t("sigLive", { from: sg.from, to: sg.to })));
+        return '<div class="callout"><b>' + esc(t(r.status === "quiet" ? "storyQuiet" : "storyBehind", { sec: secOf(r.classId), avg: Math.round(r.avg) })) + "</b><ul>" + parts.map((p) => "<li>" + esc(p) + "</li>").join("") + "</ul><p>" + t("storyNext") + "</p></div>";
+      })
+      .join("");
+    const classHtml =
+      '<section class="outline qcard" id="q-class"><div class="outline-head"><h2>' + t("qClass") + "</h2></div>" +
+      '<p class="qnote">' + t("qClassNote") + "</p>" + story + classRows + "</section>";
+
+    // 3. timetable
+    const cellAt = (d, p) => tt.cells.find((c) => c.day === d && c.period === p);
+    const shade = (acc) => {
+      if (tt.overall === null) return "";
+      const diff = acc - tt.overall;
+      return diff <= -8 ? "lo" : diff >= 5 ? "hi" : "mid";
+    };
+    const lessons = {};
+    w.classes.forEach((c) => (c.timetable || []).forEach((l) => ((lessons[l.day + "-" + l.period] = lessons[l.day + "-" + l.period] || []).push(c.id))));
+    const grid =
+      '<div class="tablewrap"><table class="heat"><tr><th></th>' + tt.periods.map((p, i) => "<th>" + t("periodShort", { n: i + 1 }) + '<span class="muted small" dir="ltr">' + esc(p) + "</span></th>").join("") + "</tr>" +
+      tt.days
+        .map(
+          (d) =>
+            "<tr><th>" + dayName(d) + "</th>" +
+            tt.periods
+              .map((_, i) => {
+                const c = cellAt(d, i + 1);
+                const who = (lessons[d + "-" + (i + 1)] || []).map((id) => '<span class="dot" style="background:' + esc((S.classById(id) || {}).color || "#999") + '" title="' + esc(secOf(id)) + '"></span>').join("");
+                return c ? '<td class="' + shade(c.acc) + '" title="' + esc(t("cellTip", { acc: c.acc, n: c.n })) + '"><b>' + c.acc + "%</b>" + who + "</td>" : '<td class="none">' + who + "</td>";
+              })
+              .join("") + "</tr>"
+        )
+        .join("") + "</table></div>" +
+      '<p class="legend small muted"><span class="sw lo"></span>' + t("legLo") + ' <span class="sw hi"></span>' + t("legHi") + " · " + w.classes.map((c) => '<span class="dot" style="background:' + esc(c.color || "#999") + '"></span>' + esc(c.section || c.name)).join(" ") + " " + t("legLessons") + "</p>";
+    const findings = tt.findings
+      .map((f) => {
+        if (f.kind === "period") return "<li>" + esc(t("fPeriod", { span: periodSpan(f.from, f.to), acc: f.acc, rest: f.rest, n: f.n })) + "</li>";
+        if (f.kind === "day") return "<li>" + esc(t("fDay", { day: dayName(f.day), acc: f.acc, rest: f.rest })) + "</li>";
+        if (f.kind === "class") return "<li><b>" + esc(t("fClass", { sec: secOf(f.classId), k: f.inWeak, of: f.of })) + "</b> " + esc(t("fClassNext", { sec: secOf(f.classId) })) + "</li>";
+        return "";
+      })
+      .join("");
+    const missing = tt.missing
+      .map((m) =>
+        m.kind === "timetable"
+          ? '<div class="callout soft">' + esc(t("missTT", { list: m.classIds.map(secOf).join(", ") })) + " " + m.classIds.map((id) => '<button class="link" data-action="openCourseTab" data-id="' + esc(id) + '" data-ct="timetable">' + esc(t("addTTFor", { sec: secOf(id) })) + "</button>").join(" ") + "</div>"
+          : '<div class="callout soft">' + esc(t("missSessions", { have: m.have, need: m.need })) + "</div>"
+      )
+      .join("");
+    const timeHtml =
+      '<section class="outline qcard" id="q-time"><div class="outline-head"><h2>' + t("qTime") + '</h2><button class="ghost small" data-action="goSettings">' + icon("clock") + t("bellTimes") + "</button></div>" +
+      '<p class="qnote">' + esc(t("qTimeNote", { n: tt.sessions, avg: tt.overall === null ? "–" : tt.overall })) + "</p>" + missing +
+      (findings ? '<div class="callout"><ul>' + findings + "</ul></div>" : "") + '<div class="heatwrap">' + grid + "</div></section>";
+
+    return pageHead(t("dashTitle"), esc(t("dashSub", { term: ui.term }))) + tiles + helpHtml + classHtml + timeHtml + '<p class="muted small foot">' + t("dashFoot") + "</p>";
+  }
+
+  function viewTimetable(c) {
+    const I = window.CPInsights;
+    const periods = (S.get().settings.periods && S.get().settings.periods.length ? S.get().settings.periods : I.DEFAULT_PERIODS);
+    const has = (d, p) => (c.timetable || []).some((l) => Number(l.day) === d && Number(l.period) === p);
+    return (
+      '<div class="card"><h2>' + t("ttTitle") + '</h2><p class="muted small">' + t("ttHelp") + '</p><div class="tablewrap"><table class="tt"><tr><th></th>' +
+      periods.map((p, i) => "<th>" + t("periodShort", { n: i + 1 }) + '<span class="muted small" dir="ltr">' + esc(p) + "</span></th>").join("") + "</tr>" +
+      I.SCHOOL_DAYS.map((d) => "<tr><th>" + t("day" + d) + "</th>" + periods.map((_, i) => '<td><button class="slot' + (has(d, i + 1) ? " on" : "") + '" data-action="ttToggle" data-day="' + d + '" data-period="' + (i + 1) + '" aria-pressed="' + has(d, i + 1) + '" aria-label="' + esc(t("day" + d) + " " + t("periodN", { n: i + 1 })) + '">' + (has(d, i + 1) ? esc(c.section || "✓") : "") + "</button></td>").join("") + "</tr>").join("") +
+      '</table></div><p class="small muted" style="margin-top:.6rem">' + t("ttCount", { n: (c.timetable || []).length }) + ' <button class="link" data-action="goSettings">' + t("bellTimes") + "</button></p></div>"
+    );
   }
 
   // ---------- courses ----------
@@ -147,7 +296,7 @@
     );
   }
 
-  const COURSE_TABS = ["content", "gradebook", "register"];
+  const COURSE_TABS = ["content", "gradebook", "register", "timetable"];
 
   function viewCourse() {
     const w = S.get();
@@ -159,12 +308,14 @@
       '<nav class="course-tabs">' + COURSE_TABS.map((k) => '<button data-action="courseTab" data-ct="' + k + '" class="' + (ct === k ? "on" : "") + '">' + t("ct_" + k) + "</button>").join("") + "</nav>";
     if (ct === "gradebook") return head + viewGrades(true);
     if (ct === "register") return head + viewRegister(c);
+    if (ct === "timetable") return head + viewTimetable(c);
     const as = S.assessmentsOf(c.id, ui.term);
     const pass = Number(w.settings.passMark) || 60;
     const details =
       '<aside class="details"><h2>' + t("detailsActions") + "</h2>" +
       '<button class="it" data-action="courseTab" data-ct="register">' + icon("users") + "<div><b>" + t("ct_register") + "</b><span>" + n + " " + t("students") + "</span></div></button>" +
       '<div class="it">' + icon("calendar") + '<div style="flex:1"><b>' + t("term") + '</b><select data-change="pickTerm" aria-label="' + esc(t("term")) + '">' + [1, 2, 3].map((x) => '<option value="' + x + '"' + (x === Number(ui.term) ? " selected" : "") + ">" + t("term") + " " + x + "</option>").join("") + "</select></div></div>" +
+      '<button class="it" data-action="courseTab" data-ct="timetable">' + icon("calendar") + "<div><b>" + t("ct_timetable") + "</b><span>" + t("ttCount", { n: (c.timetable || []).length }) + "</span></div></button>" +
       '<button class="it" data-action="tab" data-tab="live">' + icon("live") + "<div><b>" + t("startLiveSession") + "</b><span>" + t("startLiveHint") + "</span></div></button>" +
       '<button class="it" data-action="courseTab" data-ct="gradebook">' + icon("grades") + "<div><b>" + t("ct_gradebook") + "</b><span>" + as.length + " " + t("assessmentsShort") + "</span></div></button>" +
       '<button class="it" data-action="exportCsv">' + icon("download") + "<div><b>" + t("exportShort") + "</b><span>" + t("exportShortHint") + "</span></div></button>" +
@@ -371,13 +522,13 @@
     }
   }
 
-  async function startLive(activityId) {
+  async function startLive(activityId, classId) {
     const a = S.get().activities.find((x) => x.id === activityId);
     if (!a) return;
     if (location.protocol === "file:" || !liveAvailable()) return toast(t("liveOffline"));
     try {
       const j = await window.CPLive.api.create(a);
-      const saved = { code: j.code, hostToken: j.hostToken, mode: window.CPLive.mode, activityId: a.id, title: a.title, savedReport: false };
+      const saved = { code: j.code, hostToken: j.hostToken, mode: window.CPLive.mode, activityId: a.id, title: a.title, classId: classId || "", startedAt: new Date().toISOString(), savedReport: false };
       sessionStorage.setItem("cp.live", JSON.stringify(saved));
       ui.tab = "live";
       sessionStorage.setItem("cp.tab", "live");
@@ -427,7 +578,7 @@
       sessionStorage.setItem("cp.live", JSON.stringify(saved));
     }
     S.update((w) => {
-      w.reports.unshift({ id: S.uid(), code: st.code, title: st.title, activityId: ui.live.activityId, date: new Date().toISOString(), report: st.report });
+      w.reports.unshift({ id: S.uid(), code: st.code, title: st.title, activityId: ui.live.activityId, classId: ui.live.classId || "", startedAt: ui.live.startedAt || "", date: new Date().toISOString(), report: st.report });
       w.reports = w.reports.slice(0, 100);
     });
   }
@@ -455,6 +606,8 @@
       return (
         top + '<div class="card"><h2>' + t("chooseActivity") + '</h2><div class="row"><div><label>' + t("chooseActivity") + '</label><select id="liveActivity">' +
         w.activities.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.title) + " (" + a.questions.length + ")</option>").join("") +
+        '</select></div><div><label>' + t("liveWithClass") + '</label><select id="liveClass"><option value="">' + t("noClassPicked") + "</option>" +
+        w.classes.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === ui.classId ? " selected" : "") + ">" + esc(classLabel(c)) + "</option>").join("") +
         '</select></div><div class="fit"><button data-action="startLive">' + t("start") + "</button></div></div></div>"
       );
     }
@@ -572,6 +725,11 @@
       '<div class="card"><h2>' + t("general") + '</h2><div class="row"><div><label>' + t("language") + '</label><select data-change="lang"><option value="en"' + (lang() === "en" ? " selected" : "") + '>English</option><option value="ar"' + (lang() === "ar" ? " selected" : "") + '>العربية</option></select></div><div><label>' + t("currentTerm") + '</label><select data-change="curTerm">' +
       [1, 2, 3].map((n) => '<option value="' + n + '"' + (n === Number(w.settings.currentTerm) ? " selected" : "") + ">" + t("term") + " " + n + "</option>").join("") +
       '</select></div><div><label>' + t("passMark") + '</label><input type="number" min="0" max="100" value="' + esc(w.settings.passMark) + '" data-change="passMark"></div></div></div>' +
+      '<div class="card" id="bellTimes"><h2>' + t("bellTimes") + '</h2><p class="muted small">' + t("bellHelp") + '</p><div class="bells">' +
+      window.CPInsights.DEFAULT_PERIODS.map((d, i) => {
+        const v = (w.settings.periods && w.settings.periods[i]) || d;
+        return '<label>' + t("periodN", { n: i + 1 }) + '<input type="time" value="' + esc(v) + '" data-change="bellTime" data-i="' + i + '"></label>';
+      }).join("") + "</div></div>" +
       '<div class="card"><h2>' + t("account") + "</h2>" + account + "</div>" +
       '<div class="card"><h2>' + t("backup") + '</h2><div class="row"><div class="fit"><button class="ghost" data-action="exportJson">' + t("exportJson") + '</button></div><div class="fit"><label class="btn ghost" style="margin:0;font-weight:600">' + t("importJson") + '<input type="file" accept="application/json,.json" data-change="importJson" class="hidden"></label></div></div>' +
       '<div class="row" style="margin-top:1rem"><div class="fit"><button class="danger" data-action="startEmpty">' + t("startEmpty") + '</button></div><div class="fit"><button class="ghost" data-action="resetDemo">' + t("resetDemo") + "</button></div></div></div>"
@@ -707,7 +865,7 @@
       S.update((w) => (w.activities = w.activities.filter((x) => x.id !== el.dataset.id)));
     },
     launchActivity(el) {
-      startLive(el.dataset.id);
+      startLive(el.dataset.id, ui.tab === "classes" && ui.course ? ui.classId : "");
     },
     addQ(el) {
       ui.editing.questions.push(blankQuestion(el.dataset.type));
@@ -767,7 +925,37 @@
       render();
     },
     startLive() {
-      startLive($("#liveActivity").value);
+      startLive($("#liveActivity").value, $("#liveClass") ? $("#liveClass").value : "");
+    },
+    ttToggle(el) {
+      const day = Number(el.dataset.day);
+      const period = Number(el.dataset.period);
+      S.update((w) => {
+        const c = w.classes.find((x) => x.id === ui.classId);
+        if (!c) return;
+        const tt = Array.isArray(c.timetable) ? c.timetable : [];
+        const i = tt.findIndex((l) => Number(l.day) === day && Number(l.period) === period);
+        if (i >= 0) tt.splice(i, 1);
+        else tt.push({ day, period });
+        c.timetable = tt.sort((a, b) => a.day - b.day || a.period - b.period);
+      });
+    },
+    goSettings() {
+      ui.tab = "settings";
+      ui.course = null;
+      sessionStorage.setItem("cp.tab", ui.tab);
+      render();
+    },
+    openCourseTab(el) {
+      ui.tab = "classes";
+      ui.classId = el.dataset.id;
+      ui.course = el.dataset.ct || "content";
+      sessionStorage.setItem("cp.tab", ui.tab);
+      render();
+    },
+    jump(el) {
+      const t = document.getElementById(el.dataset.target);
+      if (t && t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "start" });
     },
     live(el) {
       if (el.dataset.op === "end" && !confirm(t("endConfirm"))) return;
@@ -885,6 +1073,15 @@
       ui.term = Number(el.value);
       S.update((w) => (w.settings.currentTerm = Number(el.value)));
     },
+    bellTime(el) {
+      const i = Number(el.dataset.i);
+      if (!/^\d{1,2}:\d{2}$/.test(el.value)) return;
+      S.update((w) => {
+        const p = (w.settings.periods && w.settings.periods.length ? w.settings.periods : window.CPInsights.DEFAULT_PERIODS).slice();
+        p[i] = el.value;
+        w.settings.periods = p;
+      });
+    },
     passMark(el) {
       const n = Math.min(100, Math.max(0, Number(el.value) || 60));
       S.update((w) => (w.settings.passMark = n));
@@ -952,7 +1149,7 @@
   });
 
   S.load();
-  if (!TABS.includes(ui.tab)) ui.tab = "classes";
+  if (!TABS.includes(ui.tab)) ui.tab = "home";
   const saved = liveSaved();
   if (saved && location.protocol !== "file:") {
     if ((saved.mode || "server") === window.CPLive.mode) connectLive(saved);

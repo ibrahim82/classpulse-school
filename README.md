@@ -111,6 +111,21 @@ Tests: `npm test` runs a full live session (host + three students) against the s
 
 ## What works today
 
+- **Teacher dashboard**: the first screen answers three questions.
+  *Which students need help this week?* (low live-session results, missed
+  sessions, the same mistake twice, a sudden drop on an assessment, a term
+  average below the pass mark, each with a next step). *Which class is quietly
+  falling behind?* (a section still above the pass mark whose marks are
+  falling, whose gap to the other sections is widening, or whose live results
+  dropped in the last two weeks). *Where is the timetable hurting learning?*
+  (live-session results by day and period, the periods well below the rest of
+  the day, and the sections that meet mostly in those periods). The logic is
+  in `public/js/insights.js`.
+- **Timetable and bell times**: each course has a Timetable tab (tap the
+  periods it meets) and Settings has the bell times. Live sessions are tagged
+  with their class so results land in the right section. ClassPulse does not
+  take attendance, so "missed" means the student did not join a live session
+  that their class ran.
 - **Classes and rosters**: add classes and students, or paste a roster copied
   from Excel / Al Manhal (ID and name columns).
 - **UAE gradebook**: Terms 1–3; assessment types Continuous assessment,

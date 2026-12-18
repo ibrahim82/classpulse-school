@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/live.test.js",
+    "test": "node test/live.test.js && node test/insights.test.js",
     "test:firebase": "firebase emulators:exec --only auth,firestore --project demo-classpulse \"node test/firebase.test.js\"",
     "build:firebase": "esbuild tools/firebase-entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=public/vendor/firebase.js"
   },
